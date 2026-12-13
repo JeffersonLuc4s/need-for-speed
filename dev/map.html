@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>mapa</title><style>body{margin:0;background:#10141c}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Visualizador do mapa. ?x0=&x1=&z0=&z1= recorta; ?labels=1 nomeia nós; ?route=no1,no2,...&closed=1 desenha rota
+import { RoadNetwork } from '../src/world/network.js';
+import { WORLD, baseHeight, DISTRICTS, POIS } from '../src/world/mapdata.js';
+const q = new URLSearchParams(location.search), g = (k, d) => q.has(k) ? +q.get(k) : d;
+const B = { x0: g('x0', WORLD.minX), x1: g('x1', WORLD.maxX), z0: g('z0', WORLD.minZ), z1: g('z1', WORLD.maxZ) };
+const W = innerWidth, H = innerHeight, S = Math.min(W / (B.x1 - B.x0), H / (B.z1 - B.z0));
+const c = document.getElementById('c'); c.width = W; c.height = H;
+const t = c.getContext('2d'), X = x => (x - B.x0) * S, Z = z => (z - B.z0) * S;
+const im = t.createImageData(W, H);
+for (let j = 0; j < H - 1; j += 2) for (let i = 0; i < W - 1; i += 2) {
+  const x = B.x0 + i / S, z = B.z0 + j / S; if (x > B.x1 || z > B.z1) continue;
+  const h = baseHeight(x, z), sh = (baseHeight(x - 12, z - 12) - h) * 2, col = h < 0 ? [18, 44, 74] : [38 + h * .35 - sh, 52 + h * .28 - sh, 42 + h * .25 - sh];
+  for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((j + b) * W + i + a) * 4; im.data[k] = col[0]; im.data[k + 1] = col[1]; im.data[k + 2] = col[2]; im.data[k + 3] = 255; }
+}
+t.putImageData(im, 0, 0);
+for (const d of DISTRICTS) { t.strokeStyle = '#ffffff33'; t.beginPath(); d.poly.forEach((p, i) => t[i ? 'lineTo' : 'moveTo'](X(p[0]), Z(p[1]))); t.closePath(); t.stroke(); }
+const n = new RoadNetwork(), col = { hwy: '#ff9d3c', avenue: '#e8e6da', street: '#9fa8b5', ramp: '#ffcf7a', mount: '#7fd08a', port: '#c48be0', track: '#ff4f6d', runway: '#5fb6ff', dirt: '#b98a56' };
+t.lineCap = 'round';
+for (const pass of [false, true]) for (const e of n.edges) for (let i = 0; i + 1 < e.n; i++) {
+  if ((e.h[i] > 3) !== pass) continue;
+  t.strokeStyle = e.tunnel[i] ? '#ff00c8' : e.bridge[i] ? '#ffe600' : col[e.cls]; t.globalAlpha = e.tunnel[i] ? .6 : 1; t.lineWidth = Math.max(1, e.half * 2 * S);
+  t.beginPath(); t.moveTo(X(e.x[i]), Z(e.z[i])); t.lineTo(X(e.x[i + 1]), Z(e.z[i + 1])); t.stroke();
+}
+t.globalAlpha = 1; t.font = '11px sans-serif';
+for (const v of n.nodes) { t.fillStyle = v.degree < 2 ? '#f00' : '#0af'; t.beginPath(); t.arc(X(v.x), Z(v.z), 2.5, 0, 7); t.fill(); if (q.get('labels')) { t.fillStyle = '#fff'; t.fillText(v.id, X(v.x) + 4, Z(v.z) - 3); } }
+for (const p of POIS) { t.fillStyle = '#ff2d55'; t.fillRect(X(p.x) - 4, Z(p.z) - 4, 8, 8); t.fillStyle = '#ffd'; t.fillText(p.name, X(p.x) + 7, Z(p.z) + 4); }
+if (q.get('route')) {
+  const { buildRoute } = await import('../src/world/route.js'), r = buildRoute(n, q.get('route').split(','), { closed: !!q.get('closed') });
+  t.strokeStyle = '#00ffd0'; t.lineWidth = 3; t.beginPath(); for (let i = 0; i < r.n; i++) t[i ? 'lineTo' : 'moveTo'](X(r.x[i]), Z(r.z[i])); t.stroke();
+  t.fillStyle = '#0f0'; t.beginPath(); t.arc(X(r.x[0]), Z(r.z[0]), 7, 0, 7); t.fill(); t.fillStyle = '#fff'; t.font = '16px sans-serif'; t.fillText(`${(r.length / 1000).toFixed(2)} km`, 12, 22);
+}
+window.net = n; window.__ready = true;
+</script>

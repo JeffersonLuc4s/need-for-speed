@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>rotas</title><style>body{margin:0;background:#10141c}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Folha de contato das rotas da carreira. ?p=0.. página, ?n= painéis por página
+import { RoadNetwork } from '../src/world/network.js';
+import { buildRoute } from '../src/world/route.js';
+import { ROUTES, ROUTE_KEYS } from '../src/career/routes.js';
+const q = new URLSearchParams(location.search), N = +(q.get('n') || 24), pg = +(q.get('p') || 0), keys = ROUTE_KEYS.slice(pg * N, pg * N + N), cols = 6, net = new RoadNetwork();
+const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight; const t = c.getContext('2d'), w = innerWidth / cols, hh = innerHeight / Math.ceil(N / cols);
+keys.forEach((k, i) => {
+  const r = buildRoute(net, ROUTES[k].waypoints, ROUTES[k]), ox = (i % cols) * w, oy = Math.floor(i / cols) * hh; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let j = 0; j < r.n; j++) { x0 = Math.min(x0, r.x[j]); x1 = Math.max(x1, r.x[j]); z0 = Math.min(z0, r.z[j]); z1 = Math.max(z1, r.z[j]); }
+  const S = Math.min((w - 30) / (x1 - x0 + 160), (hh - 50) / (z1 - z0 + 160)), X = x => ox + w / 2 + (x - (x0 + x1) / 2) * S, Z = z => oy + 12 + hh / 2 + (z - (z0 + z1) / 2) * S;
+  t.save(); t.beginPath(); t.rect(ox, oy, w - 2, hh - 2); t.clip(); t.strokeStyle = '#3a4456'; t.lineWidth = 2;
+  for (const e of net.edges) { t.beginPath(); for (let j = 0; j < e.n; j++) t[j ? 'lineTo' : 'moveTo'](X(e.x[j]), Z(e.z[j])); t.stroke(); }
+  t.strokeStyle = '#ffb020'; t.lineWidth = 3; t.beginPath(); for (let j = 0; j < r.n; j++) t[j ? 'lineTo' : 'moveTo'](X(r.x[j]), Z(r.z[j])); if (r.closed) t.closePath(); t.stroke();
+  for (let s = r.length / 12; s < r.length; s += r.length / 6) { const p = r.at(s); t.fillStyle = '#fff'; t.beginPath(); t.moveTo(X(p.x) + p.tx * 9, Z(p.z) + p.tz * 9); t.lineTo(X(p.x) - p.tz * 5, Z(p.z) + p.tx * 5); t.lineTo(X(p.x) + p.tz * 5, Z(p.z) - p.tx * 5); t.fill(); }
+  const a = r.at(r.startS); t.fillStyle = '#0f0'; t.beginPath(); t.arc(X(a.x), Z(a.z), 5, 0, 7); t.fill();
+  t.fillStyle = '#10141ccc'; t.fillRect(ox, oy, w, 20); t.fillStyle = '#fff'; t.font = '13px sans-serif'; t.fillText(`${k} — ${ROUTES[k].name} ${(r.length / 1000).toFixed(2)}`, ox + 5, oy + 14); t.restore();
+});
+window.__ready = true;
+</script>

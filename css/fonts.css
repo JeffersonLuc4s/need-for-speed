@@ -1,0 +1,16 @@
+/* Fontes do Corte de Giro. Geradas por tools/make-font.mjs. */
+@font-face {
+  font-family: 'Giro Display';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('../assets/fonts/giro-display.woff') format('woff');
+}
+
+@font-face {
+  font-family: 'Giro Texto';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('../assets/fonts/giro-texto.woff') format('woff');
+}

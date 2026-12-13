@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Bancada HUD — CORTE DE GIRO</title>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/hud.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #07080b; }
+    #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #hud { position: fixed; inset: 0; pointer-events: none; }
+    #hud > * { pointer-events: auto; }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div id="hud"></div>
+  <script type="module">
+    import { RoadNetwork } from '../src/world/network.js';
+    import { buildRoute } from '../src/world/route.js';
+    import { Hud } from '../src/ui/hud.js';
+
+    const Q = new URLSearchParams(location.search);
+    const mode = Q.get('mode') || 'circuito';
+    const state = Q.get('state') || 'correndo';
+    const env = Q.get('env') || 'noite';
+    const extreme = Q.get('extreme') === '1';
+    const touchOn = Q.get('touch') === '1';
+    const bossOn = Q.get('boss') === '1';
+    const hudScale = parseFloat(Q.get('scale') || '1') || 1;
+    const notifyArg = Q.get('notify') || '';
+    const wrongWay = Q.get('wrong') === '1';
+    const offRoute = Q.get('off') === '1';
+    const bench = Q.get('bench') === '1';
+
+    // Fundo simulando pista à noite (escuro com reflexos) ou entardecer (claro brilhante para testar contraste)
+    function drawBackdrop() {
+      const c = document.getElementById('bg');
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      const w = innerWidth, h = innerHeight;
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const hor = h * 0.46;
+      const sky = g.createLinearGradient(0, 0, 0, hor);
+      if (env === 'entardecer') {
+        sky.addColorStop(0, '#5a6e96');
+        sky.addColorStop(0.45, '#e89d58');
+        sky.addColorStop(1, '#ffdf9e');
+      } else {
+        sky.addColorStop(0, '#05070e');
+        sky.addColorStop(0.6, '#12182b');
+        sky.addColorStop(1, '#261a2e');
+      }
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, hor);
+
+      // Sol ou brilho urbano no horizonte
+      if (env === 'entardecer') {
+        const sun = g.createRadialGradient(w * 0.52, hor * 0.92, 10, w * 0.52, hor * 0.92, h * 0.55);
+        sun.addColorStop(0, 'rgba(255, 250, 225, 0.95)');
+        sun.addColorStop(0.3, 'rgba(255, 195, 110, 0.55)');
+        sun.addColorStop(1, 'rgba(255, 140, 70, 0)');
+        g.fillStyle = sun;
+        g.fillRect(0, 0, w, hor);
+      }
+
+      // Asfalto em perspectiva
+      const road = g.createLinearGradient(0, hor, 0, h);
+      if (env === 'entardecer') {
+        road.addColorStop(0, '#a08474');
+        road.addColorStop(0.35, '#594e4a');
+        road.addColorStop(1, '#252326');
+      } else {
+        road.addColorStop(0, '#171322');
+        road.addColorStop(0.35, '#12151f');
+        road.addColorStop(1, '#080a0f');
+      }
+      g.fillStyle = road;
+      g.fillRect(0, hor, w, h - hor);
+
+      // Faixas da pista convergindo no centro
+      g.strokeStyle = env === 'entardecer' ? 'rgba(255,240,210,0.55)' : 'rgba(255,176,32,0.55)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(w * 0.5, hor); g.lineTo(w * 0.12, h);
+      g.moveTo(w * 0.5, hor); g.lineTo(w * 0.88, h);
+      g.stroke();
+
+      // Reflexos de néon/sódio na pista noturna
+      if (env !== 'entardecer') {
+        const ref1 = g.createLinearGradient(w * 0.25, hor, w * 0.15, h);
+        ref1.addColorStop(0, 'rgba(255, 43, 43, 0.22)');
+        ref1.addColorStop(1, 'rgba(255, 43, 43, 0)');
+        g.fillStyle = ref1;
+        g.fillRect(w * 0.12, hor, w * 0.22, h - hor);
+
+        const ref2 = g.createLinearGradient(w * 0.75, hor, w * 0.85, h);
+        ref2.addColorStop(0, 'rgba(57, 213, 255, 0.20)');
+        ref2.addColorStop(1, 'rgba(57, 213, 255, 0)');
+        g.fillStyle = ref2;
+        g.fillRect(w * 0.66, hor, w * 0.24, h - hor);
+      }
+    }
+    drawBackdrop();
+    addEventListener('resize', drawBackdrop);
+
+    // Malha real de Porto Rubro + rota real
+    const net = new RoadNetwork();
+    let route = null;
+    try {
+      route = mode === 'circuito' || mode === 'eliminacao'
+        ? buildRoute(net, ['way:anel'])
+        : buildRoute(net, [[100, -700], [520, 110], [560, 1440], [1810, 1160]], { closed: false });
+    } catch {
+      route = null;
+    }
+
+    const fakeApp = {
+      settings: { hudScale, minimapRotate: true, units: 'kmh' },
+      world: { network: net },
+      input: {
+        device: touchOn ? 'toque' : 'teclado',
+        glyph: a => ({ accept: 'ENTER', pause: 'ESC', camera: 'C' }[a] || 'E'),
+        setTouch: () => {},
+      },
+      event: {
+        id: bossOn ? 'c06-chefe' : 'c02-e03',
+        name: bossOn ? 'Duelo da Ponte Rubra · Valquíria' : 'Circuito das Lanternas',
+        mode,
+        env,
+        boss: bossOn ? 'valquiria' : null,
+        district: 'Bairro Néon',
+      },
+      pause: () => {},
+    };
+
+    const hud = new Hud(document.getElementById('hud'), fakeApp);
+    if (touchOn) hud.touch.forced = true;
+    hud.show(mode);
+
+    const longNames = [
+      'Alexandre "Relâmpago" Vasconcelos',
+      'Beatriz "Valquíria" Albuquerque',
+      'Você (Piloto de Porto Rubro)',
+      'Carlos Eduardo "Turbo" Mendonça',
+      'Daniela "Néon" Cavalcanti',
+      'Eduardo "Corte Seco" Figueiredo',
+      'Fernanda "Asfalto" Bittencourt',
+      'Gustavo "V8" Nascimento',
+    ];
+    const shortNames = ['Valquíria', 'Kuro', 'Você', 'Trovão', 'Brisa', 'Faísca', 'Sombra', 'Lobo'];
+    const names = extreme ? longNames : shortNames;
+
+    const standings = names.map((name, i) => ({
+      name,
+      pos: i + 1,
+      gap: i === 0 ? 0 : (i * 0.67 + 0.14),
+      isPlayer: i === 2,
+      finished: false,
+      out: mode === 'eliminacao' && i === 7,
+    }));
+
+    const basePt = route ? route.at(route.length * 0.25) : { x: 260, z: -480, tx: 0, tz: -1 };
+    const baseYaw = Math.atan2(-basePt.tx, -basePt.tz);
+
+    function makeHudData(t) {
+      const rpmWave = extreme ? 8400 : 6200 + Math.sin(t * 2.1) * 1650;
+      const spd = extreme ? 999 : Math.round(186 + Math.sin(t * 1.4) * 58);
+      const redline = 7600;
+      const limiter = extreme || rpmWave >= redline * 1.01;
+      const pt = route ? route.at((route.length * 0.25 + t * 55) % route.length) : basePt;
+      const yaw = route ? Math.atan2(-pt.tx, -pt.tz) : baseYaw;
+
+      const markers = [
+        { x: pt.x + 70, z: pt.z - 90, yaw: yaw + 0.2, kind: 'rival', color: '#ffb020', label: 'Rival 1' },
+        { x: pt.x - 95, z: pt.z + 55, yaw: yaw - 0.1, kind: 'rival', color: '#ffb020', label: 'Rival 2' },
+      ];
+      if (mode === 'fuga' || mode === 'livre') {
+        const uCount = extreme ? 12 : 4;
+        for (let i = 0; i < uCount; i++) {
+          const a = (i / uCount) * Math.PI * 2 + t * 0.2;
+          markers.push({ x: pt.x + Math.cos(a) * (90 + i * 18), z: pt.z + Math.sin(a) * (90 + i * 18), yaw: a, kind: 'policia' });
+        }
+        markers.push({ x: pt.x + 140, z: pt.z - 160, kind: 'bloqueio' });
+      }
+      if (mode === 'livre') {
+        markers.push(
+          { x: pt.x - 130, z: pt.z - 110, kind: 'garagem', label: 'Garagem' },
+          { x: pt.x + 160, z: pt.z + 80, kind: 'loja', label: 'Rubro Motors' },
+          { x: pt.x + 40, z: pt.z - 180, kind: 'evento', label: 'Sprint da Orla' },
+          { x: pt.x - 180, z: pt.z + 140, kind: 'destino', label: 'GPS' },
+        );
+      }
+
+      return {
+        mode,
+        state,
+        env,
+        time: 74.38 + t,
+        countdown: state === 'contagem' ? (Math.floor(t) % 4 === 3 ? 0 : 3 - (Math.floor(t) % 3)) : null,
+        speed: spd,
+        gear: extreme ? 6 : 4,
+        rpm: rpmWave,
+        idle: 900,
+        redline,
+        limiter,
+        nitro: 0.76,
+        nitroActive: extreme || (Math.floor(t) % 3 === 0),
+        boost: extreme ? 1 : 0.72,
+        damage: extreme ? 0.82 : 0.15,
+        manual: mode === 'arrancada' || extreme,
+        pos: mode === 'eliminacao' ? 8 : 3,
+        total: 8,
+        lap: 2,
+        laps: (mode === 'circuito' || mode === 'eliminacao') ? 3 : 1,
+        lapTime: 36.12 + t,
+        bestLap: 34.89,
+        lastLap: 35.42,
+        progress: 0.64,
+        wrongWay,
+        offRoute,
+        standings: (mode === 'circuito' || mode === 'sprint' || mode === 'eliminacao' || mode === 'duelo') ? standings : [],
+        goal: (mode === 'pedagio' || mode === 'contrarrelogio')
+          ? { label: mode === 'pedagio' ? 'CANCELAS' : 'CONTRARRELÓGIO', value: 3, target: 5, unit: '', timeLeft: extreme ? 3.8 : 11.4, medal: 2, medals: [10, 20, 30] }
+          : (mode === 'fuga' ? { label: 'RECOMPENSA', value: extreme ? 1250000 : 18500, target: 25000, unit: 'R$', timeLeft: null, medal: 1, medals: null } : null),
+        drift: mode === 'drift'
+          ? { total: extreme ? 1250000 : 84250, current: extreme ? 48900 : 6420, mult: extreme ? 5 : 3.5, angle: 38, active: true, chain: 0.78 }
+          : null,
+        drag: mode === 'arrancada'
+          ? { dist: 248, length: 402, window: [6500, 7350], quality: null, rival: { name: extreme ? 'Beatriz "Valquíria" Albuquerque' : 'Valquíria', dist: 234 } }
+          : null,
+        radar: mode === 'radar'
+          ? { list: [{ speed: 242, done: true }, { speed: 268, done: true }, { speed: 289, done: true }, { speed: 0, done: false }, { speed: 0, done: false }, { speed: 0, done: false }], next: 340, sum: extreme ? 1890 : 799, target: 1450 }
+          : null,
+        police: (mode === 'fuga' || (mode === 'livre' && extreme))
+          ? { state: extreme ? 'perseguicao' : 'perseguicao', heat: extreme ? 5 : 3.4, evade: 0.42, busted: extreme ? 0.72 : 0.25, units: extreme ? 12 : 4, bounty: extreme ? 1250000 : 18500, time: 184, nearest: 28 }
+          : null,
+        map: {
+          x: pt.x,
+          z: pt.z,
+          yaw,
+          route: mode === 'livre' ? null : route,
+          checkpoint: route ? route.at((route.length * 0.25 + 220) % route.length) : null,
+          markers,
+        },
+        prompt: mode === 'livre' ? { text: 'Entrar na Garagem do Tonho', action: 'accept' } : null,
+      };
+    }
+
+    // Dispara notificações solicitadas para teste visual
+    if (notifyArg) {
+      for (const n of notifyArg.split(',')) {
+        if (n === 'radar') hud.notify({ type: 'radar', speed: 289 });
+        if (n === 'lap') hud.notify({ type: 'lap', n: 2, time: 34.89, best: true });
+        if (n === 'overtake') hud.notify({ type: 'overtake', pos: 2 });
+        if (n === 'radio') hud.notify({ type: 'radio', text: 'Central: suspeito na Via Expressa acima de 260 km/h, bloqueio no km 4.' });
+        if (n === 'shift') hud.notify({ type: 'shift', quality: 'perfeita' });
+        if (n === 'evaded') hud.notify({ type: 'evaded' });
+        if (n === 'eliminated') hud.notify({ type: 'eliminated', isPlayer: true });
+      }
+    }
+
+    // Primeiro quadro síncrono para captura determinística
+    const d0 = makeHudData(0);
+    hud.update(0.016, d0);
+
+    // Benchmark opcional de custo por quadro (600 quadros)
+    if (bench) {
+      const N = 600;
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) {
+        d0.rpm = 5000 + (i % 100) * 28;
+        d0.speed = 180 + (i % 80);
+        d0.time += 0.016;
+        d0.lapTime += 0.016;
+        hud.update(0.016, d0);
+      }
+      const totalMs = performance.now() - t0;
+      window.__hudBench = { frames: N, totalMs: +totalMs.toFixed(2), msPerFrame: +(totalMs / N).toFixed(4) };
+    }
+
+    window.__hud = hud;
+    window.__setState = (patch) => { Object.assign(d0, patch); hud.update(0.016, d0); };
+    window.__ready = true;
+
+    let last = performance.now();
+    let elapsed = 0;
+    function loop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      elapsed += dt;
+      hud.update(dt, makeHudData(elapsed));
+      requestAnimationFrame(loop);
+    }
+    if (!bench && Q.get('static') !== '1') requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

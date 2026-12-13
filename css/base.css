@@ -1,0 +1,63 @@
+/* CORTE DE GIRO — base comum à interface: cores, unidade fluida, tipografia e o chão da página.
+   --u: 1/720 da altura (ou 1/1280 da largura, o que for menor). Tudo na interface mede em múltiplos dela:
+   calc(16 * var(--u)) tem 16 px em 1280×720 e 32 px em 2560×1440. Em tela baixa (celular deitado) a unidade cresce em relação à tela. */
+:root {
+  --asfalto: #07080b;
+  --grafite: #0f1116;
+  --aco: #1b1f27;
+  --osso: #f2ede2;
+  --osso-2: #c4bfb3;
+  --osso-3: #98948a;
+  --rubro: #ff2b2b;
+  --ambar: #ffb020;
+  --ciano: #39d5ff;
+  --verde: #58e07a;
+
+  --u: min(calc(100vw / 1280), calc(100vh / 720));
+  --toque: calc(44 * var(--u));
+  --mx: max(calc(44 * var(--u)), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --my: calc(26 * var(--u));
+
+  --f-display: 'Giro Display', Bahnschrift, 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  --f-texto: 'Giro Texto', Bahnschrift, 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  --t-nota: calc(14 * var(--u));
+  --t-corpo: calc(16.5 * var(--u));
+  --t-item: calc(21 * var(--u));
+  --t-sub: calc(27 * var(--u));
+  --t-titulo: calc(50 * var(--u));
+  --t-numero: calc(104 * var(--u));
+
+  --seco: cubic-bezier(.2, .9, .25, 1);
+  --rapido: 130ms;
+  --troca: 200ms;
+}
+@media (max-height: 540px) {
+  :root {
+    --u: min(calc(100vw / 1040), calc(100vh / 500));
+    --toque: 44px;
+    --my: calc(12 * var(--u));
+    --mx: max(calc(26 * var(--u)), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --t-nota: calc(15.5 * var(--u));
+    --t-corpo: calc(17 * var(--u));
+    --t-item: calc(21 * var(--u));
+    --t-sub: calc(24 * var(--u));
+    --t-titulo: calc(34 * var(--u));
+    --t-numero: calc(84 * var(--u));
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--asfalto); color: var(--osso); }
+body { position: fixed; inset: 0; font-family: var(--f-texto); font-size: var(--t-corpo); line-height: 1.35; -webkit-text-size-adjust: none; text-size-adjust: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
+body > canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { appearance: none; background: none; border: 0; padding: 0; margin: 0; text-align: inherit; cursor: pointer; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+svg { display: block; }
+[hidden] { display: none !important; }
+::selection { background: var(--rubro); color: var(--asfalto); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --rapido: 1ms; --troca: 1ms; }
+}

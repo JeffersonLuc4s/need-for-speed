@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>texturas da cidade (dev)</title><link rel="stylesheet" href="../css/fonts.css"><style>body{margin:0;background:#445;display:flex;flex-wrap:wrap;gap:4px;font:11px monospace;color:#fff}canvas{display:block}</style>
+<script type="module">
+// Folha de contato das camadas. ?f=nome1,nome2&s=lado (px) &a=1 mostra o alpha sobre magenta
+import { TEX_LIST } from '../src/world/texnames.js'; import { paintTextures } from '../src/world/textures/index.js';
+const q = new URLSearchParams(location.search), f = q.get('f')?.split(','), s = +(q.get('s') || 250), t = performance.now(), L = await paintTextures(); window.ms = performance.now() - t;
+L.forEach((l, i) => { const n = TEX_LIST[i][0]; if (!(l instanceof Uint8Array) || f && !f.some(k => n.startsWith(k))) return; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), d = g.createImageData(512, 512); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const a = ((511 - y) * 512 + x) * 4, b = (y * 512 + x) * 4, k = q.get('a') ? l[a + 3] / 255 : 1; d.data[b] = l[a] * k + 255 * (1 - k); d.data[b + 1] = l[a + 1] * k; d.data[b + 2] = l[a + 2] * k + 255 * (1 - k); d.data[b + 3] = 255; } g.putImageData(d, 0, 0); c.style.cssText = `width:${s}px;height:${s}px`; const b = document.createElement('div'); b.append(n, c); document.body.append(b); }); window.__ready = true;
+</script>

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>dirigir (dev)</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}#o{position:fixed;left:8px;top:8px;color:#fff;font:12px monospace;text-shadow:0 0 3px #000;white-space:pre}</style><canvas id="c"></canvas><div id="o"></div>
+<script type="module">
+// Bancada mínima: mundo + renderer + veículo. ?x=&z=&yaw=&env=noite|dia…&car=pardal&cam=x,y,z,tx,ty,tz (câmera fixa)
+import { Renderer } from '../src/gfx/renderer.js'; import { Camera } from '../src/gfx/camera.js'; import { World } from '../src/world/world.js'; import { Vehicle } from '../src/physics/vehicle.js'; import { m4, mFromYawNormal, damp } from '../src/core/math.js';
+const q = new URLSearchParams(location.search), r = new Renderer(document.getElementById('c'), {}), w = World.create(), cam = new Camera(); r.setEnvironment(q.get('env') || 'dia'); await w.buildMeshes(r);
+const v = new Vehicle(q.get('car') || 'pardal', undefined, { isPlayer: true }); const p0 = w.network.nearest(+(q.get('x') ?? -290), +(q.get('z') ?? 0), Infinity, 300); v.placeAt(p0.x, p0.y, p0.z, q.has('yaw') ? +q.get('yaw') : Math.atan2(-p0.tx, -p0.tz));
+const K = {}; onkeydown = e => K[e.code] = 1; onkeyup = e => K[e.code] = 0;
+const bx = (x, y, z) => { const P = [], N = [], I = []; for (const [n, u, t] of [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]]) { const b = P.length / 3; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push((n[0] + u[0] * a + t[0] * c) * x / 2, (n[1] + u[1] * a + t[1] * c) * y / 2 + y / 2 + .25, (n[2] + u[2] * a + t[2] * c) * z / 2); N.push(...n); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); } return { positions: new Float32Array(P), normals: new Float32Array(N), indices: new Uint32Array(I) }; };
+const box = r.createMesh(bx(v.spec.width, 1, v.spec.length)), M = m4(), fixed = q.get('cam')?.split(',').map(Number); let last = performance.now(), acc = 0, cy = v.yaw, frames = 0;
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t; acc += dt; v.controls.throttle = K.KeyW || K.ArrowUp ? 1 : 0; v.controls.brake = K.KeyS || K.ArrowDown ? 1 : 0; v.controls.steer = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0); v.controls.handbrake = !!K.Space; v.controls.nitro = !!K.ShiftLeft;
+  while (acc >= 1 / 120) { v.step(1 / 120, w, { wet: 0 }); acc -= 1 / 120; } v.events.length = 0; r.resize(); mFromYawNormal(M, ...v.pos, v.yaw, ...v.normal); r.draw(box, M, { color: [.6, .03, .03], roughness: .3, clearcoat: 1 });
+  if (fixed) { cam.pos = fixed.slice(0, 3); cam.target = fixed.slice(3); } else { cy += Math.atan2(Math.sin(v.yaw - cy), Math.cos(v.yaw - cy)) * (1 - Math.exp(-6 * dt)); cam.pos = [v.pos[0] + Math.sin(cy) * 6.5, v.pos[1] + 2.3, v.pos[2] + Math.cos(cy) * 6.5]; cam.target = [v.pos[0], v.pos[1] + 1.1, v.pos[2]]; }
+  r.render(cam, dt, {}); document.getElementById('o').textContent = `${v.speedKmh.toFixed(0)} km/h  marcha ${v.gear}  ${v.rpm | 0} rpm\n${v.pos.map(a => a.toFixed(1)).join(', ')}  via ${v.edge >= 0 ? w.network.edges[v.edge].id : '—'}\n${r.stats.draws} draws ${(r.stats.tris / 1000) | 0}k tris ${r.stats.ms.toFixed(1)} ms`; if (++frames > 5) window.__ready = true; requestAnimationFrame(frame);
+}
+Object.assign(window, { v, w, r, cam }); requestAnimationFrame(frame);
+</script>

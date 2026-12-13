@@ -1,0 +1,58 @@
+// Pinta as folhas de letreiros a partir da tabela de ../signs.js (posição de cada anúncio: campo px).
+import { SIGNS } from '../signs.js';
+import { N, surface, rect, weather, pack } from './paint.js';
+
+const FONTS = ["Impact, 'Giro Display', 'Arial Narrow', sans-serif", "'Giro Display', Bahnschrift, Impact, 'Arial Narrow', sans-serif", "'Segoe Script', 'Brush Script MT', 'Comic Sans MS', cursive", "Georgia, 'Times New Roman', serif", "'Arial Black', Verdana, 'Roboto Condensed', sans-serif"];
+/** Texto ajustado à caixa: encolhe o corpo e, se preciso, aperta a largura. */
+function fit(g, text, font, weight, x, y, w, h, o = {}) {
+  g.save(); g.font = `${weight} 100px ${font}`; const m = g.measureText(text), size = Math.min(h * 1.28, 100 * w / m.width * 1.08), sx = Math.min(1, w / (m.width * size / 100)); g.translate(x, y); g.scale(sx, 1); if (o.skew) g.transform(1, 0, o.skew, 1, 0, 0); g.font = `${weight} ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  if (o.neon) { g.shadowColor = o.glow || o.fill; g.shadowBlur = size * .34; g.lineWidth = size * .1; g.strokeStyle = o.fill; g.strokeText(text, 0, 0); g.shadowBlur = size * .12; g.fillStyle = '#fff'; g.globalAlpha = .82; g.fillText(text, 0, 0); }
+  else { if (o.stroke) { g.lineWidth = size * .07; g.strokeStyle = o.stroke; g.strokeText(text, size * .02, size * .04); } g.fillStyle = o.fill; g.fillText(text, 0, 0); } g.restore();
+}
+const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+const poly = (g, c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.fill(); };
+const tube = (g, c, w, fn) => { g.save(); g.lineCap = g.lineJoin = 'round'; g.shadowColor = c; g.shadowBlur = w * 2.4; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); fn(g); g.stroke(); g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = w * .4; g.stroke(); g.restore(); };
+
+function wide(g, w, h, [, text, sub, bg, fg, ac, font, style]) {
+  const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, bg); q.addColorStop(1, bg); rect(g, 0, 0, w, h, q); rect(g, 0, 0, w, h * .5, 'rgba(255,255,255,.06)'); const F = FONTS[font], H = sub ? h * .58 : h * .74, Y = sub ? h * .4 : h * .52;
+  if (style === 'n') { tube(g, ac, 2.6, c => c.roundRect(6, 5, w - 12, h - 10, 8)); fit(g, text, F, 900, w / 2, Y, w - 34, H, { neon: true, fill: fg, glow: ac }); if (sub) fit(g, sub, FONTS[1], 600, w / 2, h * .8, w - 60, 13, { fill: ac }); return; }
+  if (style === 'f') { poly(g, ac, [0, h * .74], [w, h * .62], [w, h], [0, h]); poly(g, fg, [0, h * .7], [w, h * .58], [w, h * .62], [0, h * .74]); fit(g, text, F, 900, w / 2, h * .34, w - 30, h * .5, { fill: fg, stroke: 'rgba(0,0,0,.55)', skew: -.16 }); fit(g, sub, FONTS[1], 700, w / 2, h * .84, w - 40, 14, { fill: bg }); return; }
+  if (style === 'x') { for (let i = 0; i * 8 < w; i++) for (const y of [0, h - 8]) rect(g, i * 8, y + (i & 1) * 4, 8, 4, ac); } else { g.strokeStyle = ac; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8); }
+  fit(g, text, F, font === 2 ? 700 : 900, w / 2, Y, w - 26, H * .94, { fill: fg, stroke: 'rgba(0,0,0,.35)' }); fit(g, sub, FONTS[1], 600, w / 2, h * .78, w - 50, 14, { fill: fg });
+}
+function tall(g, w, h, [, text, bg, fg, ac, neon]) {
+  rect(g, 0, 0, w, h, bg); if (neon) tube(g, ac, 2.4, c => c.roundRect(4, 4, w - 8, h - 8, 8)); else { g.strokeStyle = ac; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8); } const L = [...text], s = (h - 24) / L.length; L.forEach((c, i) => fit(g, c, FONTS[0], 900, w / 2, 12 + s * (i + .54), w - 22, Math.min(s * .84, 48), neon ? { neon: true, fill: fg, glow: fg } : { fill: fg, stroke: 'rgba(0,0,0,.3)' }));
+}
+const ICONS = {
+  cruz: (g, c) => { tube(g, c, 7, p => { p.moveTo(50, 24); p.lineTo(78, 24); p.lineTo(78, 50); p.lineTo(104, 50); p.lineTo(104, 78); p.lineTo(78, 78); p.lineTo(78, 104); p.lineTo(50, 104); p.lineTo(50, 78); p.lineTo(24, 78); p.lineTo(24, 50); p.lineTo(50, 50); p.closePath(); }); },
+  pneu: (g, c) => { disc(g, 64, 64, 50, c); disc(g, 64, 64, 27, '#d8d8d8'); disc(g, 64, 64, 9, c); for (let i = 0; i < 5; i++) { const a = i * 1.2566; disc(g, 64 + Math.cos(a) * 18, 64 + Math.sin(a) * 18, 4, '#777'); } },
+  cafe: (g, c) => { tube(g, c, 6, p => { p.moveTo(30, 54); p.lineTo(36, 96); p.lineTo(78, 96); p.lineTo(84, 54); p.closePath(); p.moveTo(84, 62); p.quadraticCurveTo(108, 66, 82, 84); for (const x of [44, 58, 72]) { p.moveTo(x, 42); p.quadraticCurveTo(x + 8, 32, x, 20); } }); },
+  peixe: (g, c) => { tube(g, c, 6, p => { p.moveTo(20, 64); p.quadraticCurveTo(54, 24, 92, 64); p.quadraticCurveTo(54, 104, 20, 64); p.moveTo(92, 64); p.lineTo(112, 44); p.lineTo(112, 84); p.closePath(); }); disc(g, 40, 58, 5, c); },
+  vinil: (g, c) => { disc(g, 64, 64, 52, '#08060a'); for (const r of [46, 38, 30]) tube(g, c, r === 46 ? 4 : 1.5, p => p.arc(64, 64, r, 0, 7)); disc(g, 64, 64, 18, c); disc(g, 64, 64, 4, '#000'); },
+  joystick: (g, c) => { tube(g, c, 6, p => { p.roundRect(22, 80, 84, 26, 8); p.moveTo(58, 80); p.lineTo(52, 40); }); disc(g, 50, 32, 15, '#ff3a4a'); disc(g, 86, 88, 6, '#ffe23a'); },
+  P: (g, c) => { fit(g, 'E', FONTS[4], 900, 64, 56, 70, 64, { fill: c }); fit(g, 'VAGAS', FONTS[1], 800, 64, 104, 90, 18, { fill: c }); }, bola8: (g, c) => { disc(g, 64, 64, 48, '#101010'); disc(g, 64, 56, 24, c); fit(g, '8', FONTS[4], 900, 64, 58, 30, 30, { fill: '#101010' }); disc(g, 46, 32, 8, 'rgba(255,255,255,.4)'); },
+};
+const FIGURES = { // ilustrações dos outdoors, em caixa de 100 × 100
+  garrafa: (g, t, a) => { poly(g, a, [40, 30], [44, 4], [56, 4], [60, 30], [70, 44], [70, 98], [30, 98], [30, 44]); rect(g, 30, 52, 40, 26, t); disc(g, 42, 65, 6, '#7a1ab0'); disc(g, 54, 62, 6, '#9a3ad0'); for (let i = 0; i < 9; i++) disc(g, 14 + (i * 37) % 74, 10 + (i * 53) % 84, 2 + i % 4, 'rgba(255,255,255,.5)'); },
+  lata: (g, t, a) => { rect(g, 24, 22, 52, 74, a); rect(g, 24, 40, 52, 34, '#141414'); disc(g, 50, 57, 13, a); rect(g, 40, 8, 20, 14, '#c8c8c8'); poly(g, '#c87a10', [76, 60], [92, 84], [84, 96], [76, 88]); }, ondas: (g, t, a) => { g.lineWidth = 6; for (const r of [16, 30, 44]) { g.strokeStyle = r === 30 ? t : a; g.beginPath(); g.arc(50, 62, r, -2.5, -.64); g.stroke(); } disc(g, 50, 62, 8, t); poly(g, t, [47, 66], [53, 66], [62, 98], [38, 98]); },
+  celular: (g, t, a) => { g.save(); g.translate(50, 50); g.rotate(.16); rect(g, -20, -40, 40, 86, '#1c2430'); rect(g, 10, -56, 7, 18, '#1c2430'); rect(g, -15, -33, 30, 26, a); for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) rect(g, -14 + i * 10, j * 10, 7, 6, t); rect(g, -10, -22, 16, 4, '#103010'); rect(g, 2, -22, 4, 10, '#103010'); g.restore(); }, xicara: (g, t, a) => { poly(g, t, [18, 46], [76, 46], [68, 88], [26, 88]); g.strokeStyle = t; g.lineWidth = 7; g.beginPath(); g.arc(76, 62, 13, -1.4, 1.5); g.stroke(); g.strokeStyle = a; g.lineWidth = 5; for (const x of [34, 48, 62]) { g.beginPath(); g.moveTo(x, 38); g.quadraticCurveTo(x + 9, 24, x, 8); g.stroke(); } },
+  pizza: (g, t, a) => { poly(g, a, [50, 96], [12, 22], [88, 22]); poly(g, '#b0641c', [8, 22], [92, 22], [86, 8], [14, 8]); for (const [x, y, r] of [[40, 36, 8], [62, 40, 8], [50, 64, 7]]) disc(g, x, y, r, '#b01c14'); }, carro: (g, t, a) => { poly(g, '#d01c1c', [4, 70], [10, 52], [32, 46], [44, 32], [70, 32], [84, 48], [96, 54], [96, 72]); poly(g, '#20303c', [37, 46], [47, 36], [67, 36], [76, 47]); for (const x of [26, 76]) { disc(g, x, 72, 11, '#111'); disc(g, x, 72, 5, '#ccc'); } for (let i = 0; i < 10; i++) rect(g, i * 10, 88 + (i & 1) * 5, 10, 5, a); },
+  modem: (g, t, a) => { rect(g, 8, 56, 84, 26, '#e8e4d4'); for (let i = 0; i < 6; i++) disc(g, 20 + i * 11, 69, 3.4, i % 2 ? '#ff3a2a' : '#3aff5a'); g.strokeStyle = a; g.lineWidth = 4; for (const r of [10, 20, 30]) { g.beginPath(); g.arc(50, 50, r, -2.6, -.5); g.stroke(); } }, guarda: (g, t, a) => { g.fillStyle = a; g.beginPath(); g.arc(50, 48, 42, Math.PI, 0); g.fill(); for (const x of [8, 36, 64]) disc(g, x + 14, 50, 14, 'rgba(255,255,255,.35)'); rect(g, 48, 48, 4, 38, t); g.strokeStyle = t; g.lineWidth = 4; g.beginPath(); g.arc(57, 86, 7, 0, Math.PI); g.stroke(); },
+  onibus: (g, t, a) => { rect(g, 4, 30, 92, 44, a); rect(g, 4, 56, 92, 7, '#d03020'); for (let i = 0; i < 5; i++) rect(g, 9 + i * 17, 36, 14, 15, '#24404c'); for (const x of [24, 76]) disc(g, x, 76, 9, '#161616'); }, cone: (g, t, a) => { poly(g, '#f06a1c', [42, 12], [58, 12], [78, 84], [22, 84]); poly(g, '#fff', [37, 34], [63, 34], [67, 48], [33, 48]); rect(g, 12, 84, 76, 10, '#d0540c'); }, biscoito: (g, t, a) => { disc(g, 50, 50, 42, '#c88a3c'); disc(g, 50, 50, 36, '#dca050'); for (const [x, y] of [[34, 36], [60, 30], [48, 54], [68, 60], [32, 66], [54, 76]]) disc(g, x, y, 5, a); },
+};
+function board(g, w, h, [, title, line, c1, c2, fg, ac, fig]) {
+  const q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, c1); q.addColorStop(1, c2); rect(g, 0, 0, w, h, q); poly(g, 'rgba(255,255,255,.1)', [w * .5, 0], [w * .72, 0], [w * .56, h], [w * .34, h]); g.save(); g.translate(w - 98, 18); g.scale(.92, .92); FIGURES[fig](g, fg, ac); g.restore();
+  fit(g, title, FONTS[0], 900, 82, 42, 146, 46, { fill: fg, stroke: 'rgba(0,0,0,.4)', skew: -.1 }); const L = line.split(' '), k = Math.ceil(L.length / 2), T = line.length > 17 ? [L.slice(0, k).join(' '), L.slice(k).join(' ')] : [line]; T.forEach((t, i) => fit(g, t, FONTS[1], 700, 82, 84 + i * 21, 146, 19, { fill: i || T.length === 1 ? ac : fg })); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
+}
+function mural(g, w, h, [, fig, C], r) {
+  rect(g, 0, 0, w, h, C[0]);
+  if (fig === 'olho') { for (let i = 0; i < 11; i++) poly(g, C[1 + i % 3], [128, 64], [128 + Math.cos(i * .57) * 190, 64 + Math.sin(i * .57) * 190], [128 + Math.cos(i * .57 + .3) * 190, 64 + Math.sin(i * .57 + .3) * 190]); g.fillStyle = '#f4efe2'; g.beginPath(); g.moveTo(30, 64); g.quadraticCurveTo(128, -18, 226, 64); g.quadraticCurveTo(128, 146, 30, 64); g.fill(); disc(g, 128, 64, 36, C[3]); disc(g, 128, 64, 18, '#101014'); disc(g, 140, 52, 8, '#fff'); }
+  else if (fig === 'onda') { for (let k = 0; k < 5; k++) { g.fillStyle = C[[1, 2, 1, 2, 0][k]]; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, 34 + k * 20 + Math.sin(x / 26 + k * 1.3) * 11); g.lineTo(w, h); g.fill(); } disc(g, 206, 26, 18, C[3]); poly(g, '#1c2430', [60, 46], [112, 46], [104, 58], [70, 58]); poly(g, C[2], [86, 8], [86, 44], [112, 44]); }
+  else { disc(g, 50, 40, 60, C[3]); disc(g, 210, 96, 56, C[2]); for (let i = 0; i < 20; i++) disc(g, r.range(0, w), r.range(0, h), r.range(2, 7), C[1 + i % 3]); g.save(); g.translate(128, 66); g.rotate(-.07); g.font = `900 ${fig.length > 4 ? 84 : 104}px ${FONTS[0]}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 18; g.strokeStyle = '#0c0c10'; g.strokeText(fig, 4, 5); g.lineWidth = 7; g.strokeStyle = '#f6f2e6'; g.strokeText(fig, 0, 0); g.fillStyle = C[1]; g.fillText(fig, 0, 0); g.restore(); }
+}
+const PAINT = { h: wide, v: tall, o: board, m: mural, q: (g, w, h, [, fig, bg, c]) => { rect(g, 0, 0, w, h, bg); ICONS[fig](g, c); g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8); } };
+const sheet = name => (n, r) => {
+  const g = surface(); rect(g, 0, 0, N, N, '#101014'); for (const s of Object.values(SIGNS)) { if (s.sheet !== name) continue; const [x, y, w, h] = s.px; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); PAINT[s.kind](g, w, h, s.def, r); g.restore(); }
+  weather(g, r, .12, .1); return pack(g, 255);
+};
+export const SIGN_PAINTERS = Object.fromEntries(['signs_a', 'signs_b', 'signs_c', 'signs_v', 'billboard_a', 'billboard_b'].map(k => [k, sheet(k)]));

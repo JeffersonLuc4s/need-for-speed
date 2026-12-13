@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Corte de Giro</title>
+  <meta name="description" content="Corrida de rua em mundo aberto com cara de PS2: noite úmida, néon, polícia e doze rivais. Roda no navegador, sem instalar nada.">
+  <meta name="theme-color" content="#07080b">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Corte de Giro">
+  <meta property="og:description" content="Doze rivais, uma cidade molhada e o conta-giros no vermelho.">
+  <meta property="og:image" content="assets/social.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="assets/site.webmanifest">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/menus.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <style>
+    html, body { margin: 0; height: 100%; background: #07080b; color: #f2ede2; overflow: hidden; overscroll-behavior: none; }
+    #jogo { position: fixed; inset: 0; }
+    #tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+    #hud, #ui { position: absolute; inset: 0; pointer-events: none; }
+    #hud > *, #ui > * { pointer-events: auto; }
+    #falha { position: fixed; inset: 0; display: none; place-content: center; padding: 8vw; text-align: center; background: #07080b; font: 17px/1.5 Bahnschrift, 'Arial Narrow', 'Roboto Condensed', sans-serif; z-index: 99; }
+    #falha[data-on] { display: grid; }
+    #falha h1 { margin: 0 0 .4em; font-size: clamp(28px, 6vw, 56px); font-style: italic; text-transform: uppercase; color: #ff2b2b; }
+    #falha p { margin: 0 auto; max-width: 46ch; }
+    #falha button { margin: 1.4em auto 0; padding: .7em 1.4em; border: 0; background: #ff2b2b; color: #07080b; font: inherit; font-weight: 700; cursor: pointer; }
+  </style>
+  <!-- dev -->
+  <script>if (location.protocol === 'file:') addEventListener('DOMContentLoaded', () => { const f = document.getElementById('falha'); f.dataset.on = ''; f.querySelector('p').textContent = 'Esta é a versão de desenvolvimento e precisa de um servidor local: rode "npm start" e abra http://127.0.0.1:8080. Para jogar direto do disco, abra dist/corte-de-giro.html.'; });</script>
+  <!-- /dev -->
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div id="jogo">
+    <canvas id="tela" tabindex="-1" aria-label="Corte de Giro"></canvas>
+    <div id="hud" aria-hidden="true"></div>
+    <div id="ui"></div>
+  </div>
+  <div id="falha" role="alert"><h1>Motor não pegou</h1><p></p></div>
+  <noscript><p style="position:fixed;inset:0;display:grid;place-content:center;text-align:center">Corte de Giro precisa de JavaScript e WebGL 2 para rodar.</p></noscript>
+</body>
+</html>

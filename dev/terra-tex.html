@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#222;color:#fff;font:11px monospace}div{display:inline-block;margin:2px}canvas{display:block;width:256px;height:256px;image-rendering:auto}</style><script type="module">
+// Folha de contato das texturas de piso, com o tempo de cada uma. ?rep=2 repete para revelar emendas; ?a=1 mostra o alpha
+import { GROUND_PAINTERS } from '../src/world/textures/ground.js'; import { RNG } from '../src/core/rng.js';
+const q = new URLSearchParams(location.search), rep = +(q.get('rep') || 1), only = q.get('only')?.split(','); window.times = {};
+for (const [k, f] of Object.entries(GROUND_PAINTERS)) { if (only && !only.includes(k)) continue; const t = performance.now(), d = f(512, new RNG('tex-' + k)), ms = performance.now() - t; times[k] = +ms.toFixed(1); let px = d instanceof Uint8Array ? d : new Uint8Array(d.getContext('2d').getImageData(0, 0, 512, 512).data); px = new Uint8ClampedArray(px); for (let i = 0; i < px.length; i += 4) { if (q.get('a')) px[i] = px[i + 1] = px[i + 2] = px[i + 3]; px[i + 3] = (q.get('cut') && px[i + 3] < 128) ? 0 : 255; }
+  const s = document.createElement('canvas'); s.width = s.height = 512; s.getContext('2d').putImageData(new ImageData(px, 512, 512), 0, 0); const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); for (let a = 0; a < rep; a++) for (let b = 0; b < rep; b++) g.drawImage(s, a * 512 / rep, b * 512 / rep, 512 / rep, 512 / rep); const e = document.createElement('div'); e.append(c, `${k} ${ms.toFixed(0)} ms`); document.body.append(e); }
+window.__ready = true;
+</script>

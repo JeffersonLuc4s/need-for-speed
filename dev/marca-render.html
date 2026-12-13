@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Render de Marca — Corte de Giro</title>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #07080b; color: #f2ede2; }
+    #stage { position: relative; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+
+    /* Ícone quadrado */
+    .mode-icon {
+      background:
+        radial-gradient(circle at 72% 28%, rgba(255, 43, 43, 0.24), transparent 56%),
+        radial-gradient(circle at 22% 84%, rgba(255, 176, 32, 0.14), transparent 48%),
+        #07080b;
+    }
+    .mode-icon .slash {
+      position: absolute; inset: -15% 0; background: linear-gradient(102deg, transparent 42%, rgba(255,43,43,0.12) 42.1%, rgba(255,43,43,0.12) 55%, transparent 55.1%);
+    }
+    .mode-icon svg { position: relative; z-index: 2; width: 88%; height: 88%; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65)); }
+    .mode-maskable svg { width: 68%; height: 68%; }
+
+    /* Card social 1200x630 */
+    .mode-social {
+      background:
+        radial-gradient(ellipse at 78% 36%, rgba(255, 43, 43, 0.28), transparent 54%),
+        radial-gradient(ellipse at 18% 82%, rgba(255, 176, 32, 0.16), transparent 52%),
+        radial-gradient(ellipse at 86% 86%, rgba(57, 213, 255, 0.14), transparent 45%),
+        linear-gradient(180deg, #07080b 0%, #0d1018 58%, #07080b 100%);
+    }
+    .social-wrap {
+      position: relative; width: 100%; height: 100%; padding: 54px 72px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .social-bg-slash {
+      position: absolute; top: 0; bottom: 0; right: 110px; width: 170px;
+      background: linear-gradient(180deg, rgba(255,43,43,0.22), rgba(255,43,43,0.03));
+      transform: skewX(-12deg);
+    }
+    .social-bg-slash2 {
+      position: absolute; top: 0; bottom: 0; right: 72px; width: 18px;
+      background: #ff2b2b; opacity: 0.9; transform: skewX(-12deg);
+    }
+    .social-top {
+      position: relative; z-index: 2; display: flex; align-items: center; gap: 18px;
+      font-family: 'Giro Display', Bahnschrift, sans-serif; font-size: 24px; letter-spacing: 3px; color: #ffb020;
+    }
+    .social-top .pill {
+      background: #ff2b2b; color: #07080b; padding: 4px 16px; transform: skewX(-12deg);
+    }
+    .social-top .pill span { display: inline-block; transform: skewX(12deg); }
+    .social-logo { position: relative; z-index: 2; width: 880px; max-width: 84%; margin-top: 8px; }
+    .social-logo svg { width: 100%; height: auto; display: block; }
+    .social-foot {
+      position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-end;
+      border-top: 2px solid rgba(242, 237, 226, 0.18); padding-top: 20px;
+    }
+    .social-sub {
+      font-family: 'Giro Display', Bahnschrift, sans-serif; font-size: 30px; letter-spacing: 2.5px; color: #f2ede2;
+    }
+    .social-sub b { color: #ff2b2b; font-weight: 400; }
+    .social-meta {
+      font-family: 'Giro Display', Bahnschrift, sans-serif; font-size: 22px; letter-spacing: 2px; color: rgba(242,237,226,0.72); margin-right: 68px;
+    }
+    .skyline {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 220px; opacity: 0.28; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module">
+    import { logoSVG } from '../src/ui/logo.js';
+    const mode = new URLSearchParams(location.search).get('mode') || 'icon';
+    const stage = document.getElementById('stage');
+
+    if (mode === 'icon' || mode === 'maskable') {
+      stage.className = 'mode-icon' + (mode === 'maskable' ? ' mode-maskable' : '');
+      stage.innerHTML = `<div class="slash"></div>${logoSVG({ variant: 'marca' })}`;
+    } else {
+      stage.className = 'mode-social';
+      stage.innerHTML = `
+        <svg class="skyline" viewBox="0 0 1200 220" preserveAspectRatio="none">
+          <path d="M0 220V140h48V90h56v50h36V52h64v88h42V110h74v30h50V40h66v100h44V82h52v58h68V28h58v112h46V98h64v42h54V60h70v80h40V116h78v24h56V70h68v70h66v80z" fill="#151924"/>
+          <g fill="#ffb020" opacity="0.65">
+            <rect x="158" y="68" width="8" height="10"/><rect x="174" y="68" width="8" height="10"/><rect x="158" y="92" width="8" height="10"/>
+            <rect x="386" y="56" width="8" height="10"/><rect x="404" y="56" width="8" height="10"/><rect x="404" y="80" width="8" height="10"/>
+            <rect x="616" y="44" width="8" height="10"/><rect x="634" y="44" width="8" height="10"/><rect x="616" y="72" width="8" height="10"/>
+            <rect x="844" y="76" width="8" height="10"/><rect x="864" y="76" width="8" height="10"/>
+          </g>
+          <g fill="#39d5ff" opacity="0.55">
+            <rect x="190" y="92" width="8" height="10"/><rect x="634" y="96" width="8" height="10"/><rect x="1036" y="88" width="8" height="10"/>
+          </g>
+        </svg>
+        <div class="social-bg-slash"></div>
+        <div class="social-bg-slash2"></div>
+        <div class="social-wrap">
+          <div class="social-top">
+            <span class="pill"><span>PORTO RUBRO</span></span>
+            <span>CORRIDA DE RUA EM MUNDO ABERTO</span>
+          </div>
+          <div class="social-logo">${logoSVG({ variant: 'completo' })}</div>
+          <div class="social-foot">
+            <div class="social-sub">DOZE RIVAIS <b>·</b> ASFALTO MOLHADO <b>·</b> NO LIMITE DO GIRO</div>
+            <div class="social-meta">WEBGL2 · 60 QPS</div>
+          </div>
+        </div>`;
+    }
+
+    await document.fonts.ready;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    window.__ready = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Bancada Marca — Corte de Giro</title>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 28px 36px 64px;
+      background: #07080b; color: #f2ede2;
+      font-family: 'Giro Texto', Bahnschrift, 'Arial Narrow', sans-serif;
+    }
+    h1, h2, .disp { font-family: 'Giro Display', Bahnschrift, sans-serif; font-weight: 400; }
+    h1 { margin: 0 0 8px; font-size: 46px; letter-spacing: 2px; color: #ff2b2b; }
+    h2 {
+      margin: 34px 0 12px; font-size: 24px; letter-spacing: 1.5px; color: #ffb020;
+      border-bottom: 2px solid #1e2330; padding-bottom: 4px;
+    }
+    .status { font-size: 14px; color: #58e07a; margin-bottom: 18px; font-family: monospace; }
+    .box { background: #0e1118; border: 1px solid #1e2432; padding: 16px 20px; margin-bottom: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+    .glyph-line { line-height: 1.32; word-break: break-word; }
+    .sizes div { margin: 6px 0; }
+    .tag { display: inline-block; width: 64px; color: #8c96ab; font-family: monospace; font-size: 12px; }
+    .tabular { font-family: 'Giro Display', sans-serif; font-size: 42px; line-height: 1.1; display: grid; grid-template-columns: repeat(4, auto); gap: 4px 28px; width: fit-content; }
+    .tabular span { border-right: 1px solid #ff2b2b55; padding-right: 12px; }
+    .logos { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+    .logo-card { background: #0b0e14; border: 1px solid #222838; padding: 14px; }
+    .logo-card.light { background: #f2ede2; color: #07080b; }
+    .logo-cap { font-size: 12px; color: #8c96ab; margin-top: 6px; font-family: monospace; }
+    .icons-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+    .ic { background: #0e1118; border: 1px solid #1d2230; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .ic .pair { display: flex; align-items: center; gap: 10px; color: #f2ede2; }
+    .ic .pair svg:last-child { color: #ff2b2b; }
+    .ic span { font-size: 11px; color: #9aa4ba; font-family: monospace; }
+    .portraits { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 12px; }
+    .pt-card { background: #0e1118; border: 1px solid #1d2230; padding: 6px; text-align: center; }
+    .pt-card svg { width: 100%; height: auto; display: block; }
+    .pt-card div { font-size: 11px; color: #9aa4ba; margin-top: 4px; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <h1>CORTE DE GIRO — BANCADA DE MARCA</h1>
+  <div class="status" id="status">Carregando fontes…</div>
+
+  <h2>1. Giro Display — Cobertura Completa (48 px)</h2>
+  <div class="box disp glyph-line" style="font-size:48px">
+    <div>ABCDEFGHIJKLMNOPQRSTUVWXYZ</div>
+    <div>ÁÀÂÃÉÊÍÓÔÕÚÜÇ 0123456789</div>
+    <div>.,:;!?'&quot;()[]/\-–—−+×%$#&amp;@*=&lt;&gt;ºª°…•·‹›→←↑↓↻★</div>
+  </div>
+
+  <h2>2. Giro Display — Corpos, Kerning e Acentos (Ampliado)</h2>
+  <div class="box disp sizes">
+    <div><span class="tag">120px</span><span style="font-size:120px;line-height:1.05">CORTE DE GIRO</span></div>
+    <div><span class="tag">64px</span><span style="font-size:64px">AÇÕES · AVANÇO · TÁXI · LÍDER · R$ 145.800</span></div>
+    <div><span class="tag">48px</span><span style="font-size:48px">AV VA TA AT LT LV PA FA TO WA YA · P. F. T.</span></div>
+    <div><span class="tag">24px</span><span style="font-size:24px">PORTO RUBRO, 2005 — A DÚZIA RUBRA: 1º LUGAR · 284 KM/H · 8.900 RPM</span></div>
+  </div>
+
+  <h2>3. Numerais de Largura Fixa (Velocímetro)</h2>
+  <div class="box">
+    <div class="tabular">
+      <span>000</span><span>111</span><span>222</span><span>333</span>
+      <span>444</span><span>555</span><span>666</span><span>777</span>
+      <span>888</span><span>999</span><span>184</span><span>319</span>
+    </div>
+  </div>
+
+  <h2>4. Giro Texto — Legibilidade em 13, 16, 24 e 40 px</h2>
+  <div class="box sizes" style="font-family:'Giro Texto',sans-serif">
+    <div><span class="tag">40px</span><span style="font-size:40px">AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz</span></div>
+    <div><span class="tag">32px</span><span style="font-size:32px">ÁÀÂÃÉÊÍÓÔÕÚÜÇ áàâãéêíóôõúüç 0123456789 R$ 12.500,00</span></div>
+    <div><span class="tag">24px</span><span style="font-size:24px">Freie em linha reta e solte o freio ao apontar para a curva.</span></div>
+    <div><span class="tag">16px</span><span style="font-size:16px">Na chuva o asfalto vira sabão nas faixas pintadas e nas tampas de bueiro. Pise fundo só com a roda reta. Nitro rende mais em marcha alta.</span></div>
+    <div><span class="tag">13px</span><span style="font-size:13px">Corrida de rua é ficção. Na cidade de verdade: limite de velocidade, cinto e cabeça no lugar. Cada rival da Dúzia Rubra tem um bairro próprio em Porto Rubro.</span></div>
+  </div>
+
+  <h2>5. Logo — Variantes e Escalas (120 px a 540 px)</h2>
+  <div class="logos" id="logos"></div>
+
+  <h2>6. Ícones — 24 px (osso) e 36 px (vermelho)</h2>
+  <div class="icons-grid" id="icons"></div>
+
+  <h2>7. Retratos — Elenco e Expressões (Moods)</h2>
+  <div class="portraits" id="portraits"></div>
+
+  <script type="module">
+    import { logoSVG, animateLogo, icon, ICON_NAMES } from '../src/ui/logo.js';
+    import { portrait } from '../assets/portraits.js';
+
+    const logos = document.getElementById('logos');
+    const variants = [
+      ['completo (540px)', { variant: 'completo' }, 540, false],
+      ['completo (220px)', { variant: 'completo' }, 220, false],
+      ['curto (280px)', { variant: 'curto' }, 280, false],
+      ['curto (120px)', { variant: 'curto' }, 120, false],
+      ['marca (128px)', { variant: 'marca' }, 128, false],
+      ['mono claro (260px)', { variant: 'curto', mono: true }, 260, true],
+    ];
+    for (const [label, opts, w, light] of variants) {
+      const card = document.createElement('div');
+      card.className = 'logo-card' + (light ? ' light' : '');
+      card.innerHTML = `<div style="width:${w}px">${logoSVG(opts)}</div><div class="logo-cap">${label}</div>`;
+      logos.append(card);
+    }
+    // Testa animação no primeiro logo (não trava captura)
+    animateLogo(logos.querySelector('[data-logo="completo"]'));
+
+    const icEl = document.getElementById('icons');
+    for (const name of ICON_NAMES) {
+      const d = document.createElement('div');
+      d.className = 'ic';
+      d.innerHTML = `<div class="pair">${icon(name, { size: 24 })}${icon(name, { size: 36 })}</div><span>${name}</span>`;
+      icEl.append(d);
+    }
+
+    const ptEl = document.getElementById('portraits');
+    const cast = [
+      ['rafaela', 'neutro'], ['bruno', 'provocacao'], ['diego', 'raiva'], ['camila', 'sorriso'],
+      ['marcos', 'serio'], ['nadia', 'tenso'], ['thiago', 'surpresa'], ['helena', 'vitoria'],
+      ['victor', 'derrota'], ['renata', 'confiante'], ['lucas', 'neutro'], ['fantasma', 'oculto'],
+    ];
+    for (const [id, mood] of cast) {
+      const c = document.createElement('div');
+      c.className = 'pt-card';
+      c.innerHTML = `${portrait(id, mood)}<div>${id} · ${mood}</div>`;
+      ptEl.append(c);
+    }
+
+    await document.fonts.ready;
+    const okDisp = document.fonts.check('48px "Giro Display"');
+    const okText = document.fonts.check('16px "Giro Texto"');
+    const loaded = [...document.fonts].map(f => `${f.family}:${f.status}`).join(' | ');
+    document.getElementById('status').textContent = `check(Display)=${okDisp} · check(Texto)=${okText} · ${loaded}`;
+    window.__fontsOk = { okDisp, okText, loaded };
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    window.__ready = true;
+  </script>
+</body>
+</html>

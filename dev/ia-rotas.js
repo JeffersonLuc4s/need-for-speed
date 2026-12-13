@@ -1,0 +1,22 @@
+// Rotas de ensaio da IA.
+export const TEST_ROUTES = {
+  centro_fechado: { wp: ['av-central*av-matriz', 'av-ipe*av-matriz', 'av-ipe*r-mercado', 'r-aurora*r-mercado', 'r-aurora*r-correio', 'av-central*r-correio'], closed: true, laps: 3 },
+  centro_avenidas: { wp: ['av-republica*av-norte', 'av-ipe*av-norte', 'av-ipe*av-sul', 'av-republica*av-sul'], closed: true, laps: 3 },
+  neon: { wp: ['av-central*av-neon', 'av-neon*r-vinil', 'r-lanterna*r-vinil', 'av-central*r-lanterna'], closed: true, laps: 3 },
+  anel: { wp: ['way:anel'], closed: true, laps: 2 },
+  anel_rev: { wp: ['way:anel'], closed: true, reverse: true, laps: 1 },
+  autodromo: { wp: ['way:autodromo'], closed: true, laps: 3 },
+  autodromo_rev: { wp: ['way:autodromo'], closed: true, reverse: true, laps: 3 },
+  porto: { wp: ['docas-n*docas-l', 'docas-n*docas-ll', 'cais-s*docas-ll', 'cais-s*docas-o', 'docas-s*docas-o', 'docas-s*docas-l'], closed: true, laps: 3 },
+  orla: { wp: ['beira-mar*orla-1', 'beira-mar*orla-6', 'av-palmeiras*orla-6', 'av-palmeiras*orla-1'], closed: true, laps: 2 },
+  serra: { wp: ['av-pinheiros*vila-1', 'serra-o*mirante', 'av-republica-n*mirante'], laps: 1 },
+  serra_rev: { wp: ['av-pinheiros*vila-1', 'serra-o*mirante', 'av-republica-n*mirante'], reverse: true, laps: 1 },
+  serra_norte: { wp: ['serra-o*serra-terra', 'serra-o*mirante', 'contorno*serra-n', 'contorno*serra-represa', 'serra-l*serra-represa', 'serra-l*acesso-autodromo'], laps: 1 },
+  tunel_serra: { wp: ['contorno*serra-represa', 'contorno*tunel-serra', 'anel*tunel-serra', 'anel*contorno', 'contorno*av-leste'], closed: true, laps: 1 },
+  tunel_morro: { wp: ['av-central*av-sul', 'av-republica*av-sul', 'av-palmeiras*tunel-morro', 'av-central*av-palmeiras'], closed: true, laps: 2 },
+  ponte: { wp: ['beira-mar*orla-5', 'ponte*beira-mar', 'docas-c*ponte', 'docas-s*docas-c', 'docas-s*docas-ll', 'docas-n*docas-ll', 'av-docas*docas-n', 'av-docas*alca-l2'], laps: 1 },
+  vila: { wp: ['av-vila*vila-1', 'vila-1*vila-5', 'vila-2*vila-5', 'av-vila*vila-2', 'av-vila*vila-3', 'av-pinheiros*vila-3', 'av-pinheiros*vila-1'], closed: true, laps: 2 },
+  morro: { wp: ['av-palmeiras*estrada-morro', 'estrada-morro*alca-so', 'av-republica*av-sul'], laps: 1 },
+  terra: { wp: ['serra-o*serra-terra', 'contorno*serra-terra'], laps: 1 },
+  contorno: { wp: ['contorno*av-leste', 'contorno*serra-n', 'contorno*av-pinheiros', 'contorno*beira-mar'], laps: 1 },
+};

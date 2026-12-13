@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>garagem (dev)</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Bancada da garagem: ?car=id&stage=garagem|loja|lista&part=geral…&cx=.5&cy=.5&custom={json}&q=alta&yaw=graus&t=segundos
+import { Renderer } from '../src/gfx/renderer.js'; import { Showroom } from '../src/cars/showroom.js'; import { defaultCustom } from '../src/cars/catalog.js';
+// ?cenas=[{car,stage,part,custom,cx,cy,yaw,t}…]&cols=3: várias cenas numa imagem só
+const q = new URLSearchParams(location.search), cv = document.getElementById('c'), r = new Renderer(cv, { quality: q.get('q') || 'alta', preserve: true }), s = new Showroom(r); await s.load();
+const one = Object.fromEntries(q); if (one.custom) one.custom = JSON.parse(one.custom); const cenas = q.has('cenas') ? JSON.parse(q.get('cenas')) : [one];
+const set = c => { const id = c.car || 'kaze'; s.setStage(c.stage || 'garagem'); s.setCar(id, { ...defaultCustom(id), ...c.custom }); s.focus(c.part || 'geral'); s.setFrame(+(c.cx || .5), +(c.cy || .56)); if (c.yaw != null) s.tYaw = +c.yaw * Math.PI / 180; for (let i = 0; i < 120; i++) s.update(+(c.t || 2.5) / 120); };
+Object.assign(window, { s, r }); const nf = () => new Promise(requestAnimationFrame);
+if (q.has('cenas')) {
+  const cols = +(q.get('cols') || 3), out = document.createElement('canvas'), w = innerWidth / cols | 0, h = w * 9 / 16 | 0; out.width = innerWidth; out.height = innerHeight; cv.style.width = w + 'px'; cv.style.height = h + 'px'; r.resize(); const g = out.getContext('2d');
+  window.stats = []; for (let i = 0; i < cenas.length; i++) { set(cenas[i]); for (let k = 0; k < 14; k++) { await nf(); s.update(.008); s.render(.016); } g.drawImage(cv, (i % cols) * w, (i / cols | 0) * h, w, h); window.stats.push([cenas[i].car, r.stats.draws, r.stats.tris]); } out.style.cssText = 'position:fixed;inset:0'; document.body.append(out); window.__ready = true;
+} else {
+  r.resize(); set(one); let n = 0, last = performance.now(); addEventListener('pointermove', e => { if (e.buttons) s.orbit(e.movementX * .006, e.movementY * .005); }); addEventListener('wheel', e => s.zoom(e.deltaY * .002)); const f = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; r.resize(); s.update(dt); s.render(dt); if (++n > 12) window.__ready = true; requestAnimationFrame(f); }; requestAnimationFrame(f);
+}
+</script>

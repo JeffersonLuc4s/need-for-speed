@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CORTE DE GIRO — Bancada de Música</title>
+  <style>
+    :root {
+      --bg: #07080b;
+      --panel: #10131a;
+      --line: #232836;
+      --fg: #f2ede2;
+      --muted: #98a0b3;
+      --red: #ff2b2b;
+      --amber: #ffb020;
+      --cyan: #39d5ff;
+      --green: #58e07a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 20px 28px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: Bahnschrift, 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--red);
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-style: italic;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button, select {
+      background: #171b24;
+      color: var(--fg);
+      border: 1px solid var(--line);
+      padding: 6px 11px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--amber); }
+    button.primary { background: var(--red); border-color: var(--red); font-weight: 700; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+    }
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      display: flex;
+      justify-content: space-between;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      background: #050609;
+      border: 1px solid #1b202c;
+    }
+    .metrics {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .metric b { color: var(--cyan); }
+    .ok { color: var(--green); font-weight: 700; }
+    .warn { color: var(--amber); font-weight: 700; }
+    .bad { color: var(--red); font-weight: 700; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    th, td {
+      padding: 5px 6px;
+      border-bottom: 1px solid #1b202c;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.05em; }
+    tr.active { background: #1a1f2c; }
+    tr:hover { background: #151924; cursor: pointer; }
+    #status { color: var(--amber); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CORTE DE GIRO // Bancada de Música</h1>
+    <div class="controls">
+      <select id="trackSelect"></select>
+      <button id="btnRender" class="primary">Renderizar Faixa</button>
+      <button id="btnAll">Analisar Todas (19)</button>
+      <button id="btnPlay">Tocar Ao Vivo</button>
+      <button id="btnStop">Parar</button>
+      <label>Intensidade <input id="intensity" type="range" min="0" max="1" step="0.05" value="0.8" /></label>
+      <button id="btnWav">Baixar WAV</button>
+      <span id="status">Pronto</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>
+        <span id="chartTitle">Forma de Onda, Espectrograma, Envelope RMS & Mapa de Seções</span>
+        <span id="chartSub"></span>
+      </h2>
+      <canvas id="cvWave" width="1220" height="120"></canvas>
+      <canvas id="cvSpec" width="1220" height="165" style="margin-top:6px"></canvas>
+      <canvas id="cvEnv" width="1220" height="105" style="margin-top:6px"></canvas>
+      <div class="metrics" id="metricsBox"></div>
+    </div>
+
+    <div class="panel">
+      <h2>
+        <span>Relatório Comparativo das 19 Faixas</span>
+        <span id="summaryBox"></span>
+      </h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Faixa</th>
+              <th>Artista</th>
+              <th>Gênero</th>
+              <th>BPM</th>
+              <th>Tom</th>
+              <th>Dur</th>
+              <th>Ctx</th>
+              <th>Pico dB</th>
+              <th>RMS dB</th>
+              <th>G/M/A %</th>
+              <th>Centr Hz</th>
+              <th>DC</th>
+              <th>Cliq</th>
+              <th>Sil</th>
+              <th>Vozes</th>
+              <th>Teoria</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Music, TRACKS, renderTrackOffline, simulateLongRun } from '../src/audio/music.js';
+    import { validateTrackTheory } from '../src/audio/synth.js';
+    import { TRACK_MAP } from '../src/audio/tracks/index.js';
+
+    const sel = document.getElementById('trackSelect');
+    const statusEl = document.getElementById('status');
+    const tbody = document.getElementById('tbody');
+    const metricsBox = document.getElementById('metricsBox');
+    const summaryBox = document.getElementById('summaryBox');
+    const chartTitle = document.getElementById('chartTitle');
+    const chartSub = document.getElementById('chartSub');
+    const cvWave = document.getElementById('cvWave');
+    const cvSpec = document.getElementById('cvSpec');
+    const cvEnv = document.getElementById('cvEnv');
+
+    let liveCtx = null;
+    let liveMusic = null;
+    let lastRendered = null;
+    const reports = new Map();
+
+    for (const t of TRACKS) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `${t.title} — ${t.artist} (${t.genre}, ${t.bpm} BPM, ${t.key})`;
+      sel.appendChild(opt);
+    }
+
+    // FFT radix-2 in-place para espectrograma e análise espectral real
+    function fft(re, im) {
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          let t = re[i]; re[i] = re[j]; re[j] = t;
+          t = im[i]; im[i] = im[j]; im[j] = t;
+        }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = (-2 * Math.PI) / len;
+        const wRe = Math.cos(ang);
+        const wIm = Math.sin(ang);
+        for (let i = 0; i < n; i += len) {
+          let curRe = 1, curIm = 0;
+          for (let j = 0; j < len >> 1; j++) {
+            const uRe = re[i + j], uIm = im[i + j];
+            const vRe = re[i + j + (len >> 1)] * curRe - im[i + j + (len >> 1)] * curIm;
+            const vIm = re[i + j + (len >> 1)] * curIm + im[i + j + (len >> 1)] * curRe;
+            re[i + j] = uRe + vRe;
+            im[i + j] = uIm + vIm;
+            re[i + j + (len >> 1)] = uRe - vRe;
+            im[i + j + (len >> 1)] = uIm - vIm;
+            const nRe = curRe * wRe - curIm * wIm;
+            curIm = curRe * wIm + curIm * wRe;
+            curRe = nRe;
+          }
+        }
+      }
+    }
+
+    function analyzeBuffer(res) {
+      const { track, buffer, peakVoices, droppedVoices } = res;
+      const sr = buffer.sampleRate;
+      const chL = buffer.getChannelData(0);
+      const chR = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : chL;
+      const bodyLen = Math.min(chL.length, Math.floor(track.duration * sr));
+
+      let peak = 0;
+      let sumSq = 0;
+      let sumDC = 0;
+      let nanCount = 0;
+      let clicks = 0;
+
+      for (let i = 0; i < bodyLen; i++) {
+        const l = chL[i];
+        const r = chR[i];
+        if (!Number.isFinite(l) || !Number.isFinite(r)) { nanCount++; continue; }
+        const aL = Math.abs(l), aR = Math.abs(r);
+        if (aL > peak) peak = aL;
+        if (aR > peak) peak = aR;
+        const m = 0.5 * (l + r);
+        sumSq += m * m;
+        sumDC += m;
+        if (i > 1) {
+          const m1 = 0.5 * (chL[i - 1] + chR[i - 1]);
+          const m2 = 0.5 * (chL[i - 2] + chR[i - 2]);
+          // Clique digital real: salto abrupto > 0.75 a partir de sinal quase silencioso ou descontinuidade isolada extrema
+          const d1 = Math.abs(m - m1);
+          const d0 = Math.abs(m1 - m2);
+          if (d1 > 0.72 && d0 < 0.08) clicks++;
+        }
+      }
+
+      const peakDb = 20 * Math.log10(Math.max(1e-7, peak));
+      const rms = Math.sqrt(sumSq / Math.max(1, bodyLen));
+      const rmsDb = 20 * Math.log10(Math.max(1e-7, rms));
+      const dcOffset = Math.abs(sumDC / Math.max(1, bodyLen));
+
+      // Envelope RMS em janelas de 0.5 s e detecção de silêncios longos (> 2.5 s abaixo de -50 dB)
+      const win = Math.max(1, Math.floor(sr * 0.5));
+      const envDb = [];
+      let silentRun = 0;
+      let maxSilentSec = 0;
+      for (let i = 0; i < bodyLen; i += win) {
+        let s = 0;
+        const end = Math.min(bodyLen, i + win);
+        for (let k = i; k < end; k++) {
+          const m = 0.5 * (chL[k] + chR[k]);
+          s += m * m;
+        }
+        const db = 20 * Math.log10(Math.max(1e-7, Math.sqrt(s / Math.max(1, end - i))));
+        envDb.push(db);
+        if (db < -50) {
+          silentRun += 0.5;
+          if (silentRun > maxSilentSec) maxSilentSec = silentRun;
+        } else {
+          silentRun = 0;
+        }
+      }
+
+      // Espectrograma STFT (FFT 512) + equilíbrio espectral (Grave < 250Hz, Médio 250-2500Hz, Agudo > 2500Hz)
+      const N = 512;
+      const cols = 240;
+      const hop = Math.max(1, Math.floor((bodyLen - N) / cols));
+      const re = new Float32Array(N);
+      const im = new Float32Array(N);
+      const hann = new Float32Array(N);
+      for (let i = 0; i < N; i++) hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (N - 1)));
+
+      const spec = [];
+      let eLow = 0, eMid = 0, eHigh = 0;
+      let centNum = 0, centDen = 0;
+      const binHz = sr / N;
+
+      for (let c = 0; c < cols; c++) {
+        const start = Math.min(Math.max(0, bodyLen - N), c * hop);
+        for (let i = 0; i < N; i++) {
+          re[i] = 0.5 * (chL[start + i] + chR[start + i]) * hann[i];
+          im[i] = 0;
+        }
+        fft(re, im);
+        const col = new Float32Array(N >> 1);
+        for (let b = 1; b < N >> 1; b++) {
+          const mag = Math.hypot(re[b], im[b]) / (N * 0.5);
+          const pwr = mag * mag;
+          const hz = b * binHz;
+          if (hz < 250) eLow += pwr;
+          else if (hz < 2500) eMid += pwr;
+          else eHigh += pwr;
+          centNum += hz * mag;
+          centDen += mag;
+          col[b] = 20 * Math.log10(Math.max(1e-6, mag));
+        }
+        spec.push(col);
+      }
+
+      const eTot = Math.max(1e-12, eLow + eMid + eHigh);
+      const theory = validateTrackTheory(track);
+
+      return {
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+        genre: track.genre,
+        bpm: track.bpm,
+        key: track.key,
+        duration: track.duration,
+        contexts: track.contexts.join(','),
+        isStinger: track.isStinger,
+        peakDb: +peakDb.toFixed(2),
+        rmsDb: +rmsDb.toFixed(2),
+        lowPct: Math.round((eLow / eTot) * 100),
+        midPct: Math.round((eMid / eTot) * 100),
+        highPct: Math.round((eHigh / eTot) * 100),
+        centroidHz: Math.round(centNum / Math.max(1e-9, centDen)),
+        dcOffset: +dcOffset.toFixed(5),
+        clicks,
+        maxSilentSec: +maxSilentSec.toFixed(1),
+        nanCount,
+        peakVoices,
+        droppedVoices,
+        theoryOk: theory.ok,
+        theoryNotes: theory.totalNotes,
+        envDb,
+        spec,
+        buffer,
+        track,
+      };
+    }
+
+    function drawCharts(r) {
+      chartTitle.textContent = `${r.title} — ${r.artist} (${r.genre} | ${r.bpm} BPM | ${r.key} | ${r.duration}s)`;
+      chartSub.textContent = `Pico ${r.peakDb} dBFS • RMS ${r.rmsDb} dBFS • G/M/A ${r.lowPct}/${r.midPct}/${r.highPct}% • Centroide ${r.centroidHz} Hz`;
+
+      // 1. Forma de onda
+      const wCtx = cvWave.getContext('2d');
+      const W = cvWave.width, H = cvWave.height;
+      wCtx.fillStyle = '#050609';
+      wCtx.fillRect(0, 0, W, H);
+      const chL = r.buffer.getChannelData(0);
+      const bodyLen = Math.min(chL.length, Math.floor(r.track.duration * r.buffer.sampleRate));
+      const step = Math.max(1, Math.floor(bodyLen / W));
+      // Linha -1 dBFS (~0.891)
+      const limY1 = H * 0.5 * (1 - 0.891);
+      const limY2 = H * 0.5 * (1 + 0.891);
+      wCtx.strokeStyle = 'rgba(255,43,43,0.45)';
+      wCtx.beginPath();
+      wCtx.moveTo(0, limY1); wCtx.lineTo(W, limY1);
+      wCtx.moveTo(0, limY2); wCtx.lineTo(W, limY2);
+      wCtx.stroke();
+
+      wCtx.fillStyle = '#39d5ff';
+      for (let x = 0; x < W; x++) {
+        let min = 1, max = -1;
+        const start = x * step;
+        const end = Math.min(bodyLen, start + step);
+        for (let i = start; i < end; i++) {
+          const v = chL[i];
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        const y1 = (1 - max) * 0.5 * H;
+        const y2 = (1 - min) * 0.5 * H;
+        wCtx.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+      }
+
+      // 2. Espectrograma
+      const sCtx = cvSpec.getContext('2d');
+      const sW = cvSpec.width, sH = cvSpec.height;
+      sCtx.fillStyle = '#050609';
+      sCtx.fillRect(0, 0, sW, sH);
+      const cols = r.spec.length;
+      const bins = r.spec[0].length;
+      const colW = sW / cols;
+      for (let c = 0; c < cols; c++) {
+        const col = r.spec[c];
+        for (let b = 1; b < bins; b++) {
+          const db = col[b];
+          const norm = Math.max(0, Math.min(1, (db + 78) / 62));
+          if (norm < 0.04) continue;
+          // Escala logarítmica vertical para ver bem graves e médios
+          const yFrac = Math.log10(1 + (b / bins) * 24) / Math.log10(25);
+          const y = sH * (1 - yFrac);
+          const h = Math.max(1.5, sH / 64);
+          const red = Math.min(255, Math.floor(norm * 320));
+          const grn = Math.min(255, Math.floor(Math.max(0, norm - 0.35) * 340));
+          const blu = Math.min(255, Math.floor((1 - Math.abs(norm - 0.45) * 2) * 180));
+          sCtx.fillStyle = `rgb(${red},${grn},${blu})`;
+          sCtx.fillRect(c * colW, y, Math.ceil(colW), h);
+        }
+      }
+
+      // 3. Envelope RMS + Mapa de seções
+      const eCtx = cvEnv.getContext('2d');
+      const eW = cvEnv.width, eH = cvEnv.height;
+      eCtx.fillStyle = '#050609';
+      eCtx.fillRect(0, 0, eW, eH);
+      const secColors = ['#182233', '#231a2e', '#2d1820', '#162825', '#2a2216', '#33151b', '#1b202c'];
+      r.track.sectionMap.forEach((sm, idx) => {
+        const x0 = (sm.startSec / r.track.duration) * eW;
+        const x1 = (sm.endSec / r.track.duration) * eW;
+        eCtx.fillStyle = secColors[idx % secColors.length];
+        eCtx.fillRect(x0, 0, x1 - x0, eH);
+        eCtx.strokeStyle = '#323a4f';
+        eCtx.beginPath(); eCtx.moveTo(x0, 0); eCtx.lineTo(x0, eH); eCtx.stroke();
+        eCtx.fillStyle = '#f2ede2';
+        eCtx.font = '11px Bahnschrift, sans-serif';
+        eCtx.fillText(sm.name.toUpperCase(), x0 + 5, 14);
+      });
+
+      eCtx.strokeStyle = '#ffb020';
+      eCtx.lineWidth = 2;
+      eCtx.beginPath();
+      for (let i = 0; i < r.envDb.length; i++) {
+        const x = (i / Math.max(1, r.envDb.length - 1)) * eW;
+        const norm = Math.max(0, Math.min(1, (r.envDb[i] + 45) / 42));
+        const y = eH - 8 - norm * (eH - 26);
+        if (i === 0) eCtx.moveTo(x, y); else eCtx.lineTo(x, y);
+      }
+      eCtx.stroke();
+
+      const peakCls = r.peakDb < -1.0 ? 'ok' : 'bad';
+      const dcCls = r.dcOffset < 0.002 ? 'ok' : 'bad';
+      const clickCls = r.clicks === 0 ? 'ok' : 'warn';
+      const silCls = r.maxSilentSec <= 2.5 ? 'ok' : 'bad';
+      const thCls = r.theoryOk ? 'ok' : 'bad';
+      metricsBox.innerHTML = `
+        <span class="metric">Pico: <b class="${peakCls}">${r.peakDb} dBFS</b> (&lt; -1 dB)</span>
+        <span class="metric">RMS: <b>${r.rmsDb} dBFS</b></span>
+        <span class="metric">Espectro G/M/A: <b>${r.lowPct}% / ${r.midPct}% / ${r.highPct}%</b></span>
+        <span class="metric">Centroide: <b>${r.centroidHz} Hz</b></span>
+        <span class="metric">DC: <b class="${dcCls}">${r.dcOffset}</b></span>
+        <span class="metric">Cliques: <b class="${clickCls}">${r.clicks}</b></span>
+        <span class="metric">Silêncio máx: <b class="${silCls}">${r.maxSilentSec}s</b></span>
+        <span class="metric">Pico Vozes: <b>${r.peakVoices}/48</b></span>
+        <span class="metric">NaN: <b>${r.nanCount}</b></span>
+        <span class="metric">Teoria: <b class="${thCls}">${r.theoryOk ? 'OK (' + r.theoryNotes + ' notas)' : 'FALHA'}</b></span>
+      `;
+    }
+
+    function refreshTable() {
+      tbody.innerHTML = '';
+      const fullRms = [];
+      let allPeakOk = true;
+      let allTheoryOk = true;
+      let allNanZero = true;
+
+      for (const t of TRACKS) {
+        const r = reports.get(t.id);
+        const tr = document.createElement('tr');
+        if (sel.value === t.id) tr.className = 'active';
+        tr.onclick = () => { sel.value = t.id; if (r) drawCharts(r); else renderOne(t.id); refreshTable(); };
+        if (r) {
+          if (!r.isStinger) fullRms.push(r.rmsDb);
+          if (r.peakDb >= -1.0) allPeakOk = false;
+          if (!r.theoryOk) allTheoryOk = false;
+          if (r.nanCount > 0) allNanZero = false;
+          tr.innerHTML = `
+            <td>${r.title}</td>
+            <td>${r.artist}</td>
+            <td>${r.genre}</td>
+            <td>${r.bpm}</td>
+            <td>${r.key}</td>
+            <td>${r.duration}s</td>
+            <td>${r.contexts}</td>
+            <td class="${r.peakDb < -1.0 ? 'ok' : 'bad'}">${r.peakDb}</td>
+            <td>${r.rmsDb}</td>
+            <td>${r.lowPct}/${r.midPct}/${r.highPct}</td>
+            <td>${r.centroidHz}</td>
+            <td class="${r.dcOffset < 0.002 ? 'ok' : 'bad'}">${r.dcOffset}</td>
+            <td class="${r.clicks === 0 ? 'ok' : 'warn'}">${r.clicks}</td>
+            <td class="${r.maxSilentSec <= 2.5 ? 'ok' : 'bad'}">${r.maxSilentSec}s</td>
+            <td class="${r.peakVoices <= 48 ? 'ok' : 'bad'}">${r.peakVoices}</td>
+            <td class="${r.theoryOk ? 'ok' : 'bad'}">${r.theoryOk ? 'OK' : 'ERR'}</td>
+          `;
+        } else {
+          tr.innerHTML = `<td>${t.title}</td><td>${t.artist}</td><td>${t.genre}</td><td>${t.bpm}</td><td>${t.key}</td><td>${t.duration}s</td><td>${t.contexts.join(',')}</td><td colspan="9" style="color:#667">—</td>`;
+        }
+        tbody.appendChild(tr);
+      }
+
+      if (fullRms.length) {
+        const minR = Math.min(...fullRms);
+        const maxR = Math.max(...fullRms);
+        const spread = +(maxR - minR).toFixed(2);
+        const spCls = spread <= 3.0 ? 'ok' : 'warn';
+        summaryBox.innerHTML = `Faixas completas RMS: ${minR} a ${maxR} dB (faixa <span class="${spCls}">±${(spread / 2).toFixed(2)} dB</span>) • Picos <span class="${allPeakOk ? 'ok' : 'bad'}">${allPeakOk ? 'OK' : 'ALTO'}</span> • Teoria <span class="${allTheoryOk ? 'ok' : 'bad'}">${allTheoryOk ? 'OK' : 'ERR'}</span> • NaN <span class="${allNanZero ? 'ok' : 'bad'}">${allNanZero ? '0' : 'ERR'}</span>`;
+      }
+    }
+
+    async function renderOne(id) {
+      statusEl.textContent = `Renderizando ${id}...`;
+      const res = await renderTrackOffline(id, { sampleRate: 22050 });
+      const rep = analyzeBuffer(res);
+      reports.set(id, rep);
+      lastRendered = rep;
+      drawCharts(rep);
+      refreshTable();
+      statusEl.textContent = `Pronto (${id})`;
+      return rep;
+    }
+
+    async function renderAll(startIdx = 0, endIdx = TRACKS.length) {
+      const summary = [];
+      const end = Math.min(TRACKS.length, endIdx);
+      for (let i = startIdx; i < end; i++) {
+        const t = TRACKS[i];
+        statusEl.textContent = `Analisando ${i + 1}/${end}: ${t.title}...`;
+        const res = await renderTrackOffline(t.id, { sampleRate: 16000 });
+        const rep = analyzeBuffer(res);
+        reports.set(t.id, rep);
+        summary.push({
+          id: rep.id, title: rep.title, genre: rep.genre, bpm: rep.bpm, key: rep.key,
+          duration: rep.duration, contexts: rep.contexts, isStinger: rep.isStinger,
+          peakDb: rep.peakDb, rmsDb: rep.rmsDb,
+          lowPct: rep.lowPct, midPct: rep.midPct, highPct: rep.highPct,
+          centroidHz: rep.centroidHz, dcOffset: rep.dcOffset,
+          clicks: rep.clicks, maxSilentSec: rep.maxSilentSec,
+          nanCount: rep.nanCount, peakVoices: rep.peakVoices, theoryOk: rep.theoryOk,
+        });
+        refreshTable();
+      }
+      const focusId = new URLSearchParams(location.search).get('track') || TRACKS[startIdx].id;
+      sel.value = focusId;
+      const focusRep = reports.get(focusId) || reports.get(TRACKS[startIdx].id);
+      lastRendered = focusRep;
+      if (focusRep) drawCharts(focusRep);
+      refreshTable();
+      const leakCheck = simulateLongRun('asfalto-molhado', 8);
+      window.__musicReport = { tracks: summary, leakCheck };
+      statusEl.textContent = `${summary.length} analisadas • Leak check: ${leakCheck.leakedNodes} nós vazados, ${leakCheck.avgMsPerFrame} ms/quadro`;
+      window.__ready = true;
+    }
+
+    function encodeWav(buffer) {
+      const numCh = buffer.numberOfChannels;
+      const sr = buffer.sampleRate;
+      const len = buffer.length;
+      const dataSize = len * numCh * 2;
+      const ab = new ArrayBuffer(44 + dataSize);
+      const dv = new DataView(ab);
+      const str = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); dv.setUint32(4, 36 + dataSize, true); str(8, 'WAVE');
+      str(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+      dv.setUint16(22, numCh, true); dv.setUint32(24, sr, true);
+      dv.setUint32(28, sr * numCh * 2, true); dv.setUint16(32, numCh * 2, true);
+      dv.setUint16(34, 16, true); str(36, 'data'); dv.setUint32(40, dataSize, true);
+      let off = 44;
+      const chans = Array.from({ length: numCh }, (_, c) => buffer.getChannelData(c));
+      for (let i = 0; i < len; i++) {
+        for (let c = 0; c < numCh; c++) {
+          const s = Math.max(-1, Math.min(1, chans[c][i]));
+          dv.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          off += 2;
+        }
+      }
+      return new Blob([ab], { type: 'audio/wav' });
+    }
+
+    document.getElementById('btnRender').onclick = () => renderOne(sel.value);
+    document.getElementById('btnAll').onclick = () => renderAll();
+    document.getElementById('btnPlay').onclick = async () => {
+      if (!liveCtx) {
+        liveCtx = new AudioContext();
+        liveMusic = new Music(liveCtx, liveCtx.destination);
+        liveMusic.onTrack((info) => { statusEl.textContent = info ? `Tocando: ${info.title} — ${info.artist}` : 'Parado'; });
+      }
+      if (liveCtx.state === 'suspended') await liveCtx.resume();
+      liveMusic.setIntensity(parseFloat(document.getElementById('intensity').value));
+      liveMusic.playTrack(sel.value);
+    };
+    document.getElementById('btnStop').onclick = () => { liveMusic?.stop(0.25); statusEl.textContent = 'Parado'; };
+    document.getElementById('intensity').oninput = (e) => liveMusic?.setIntensity(parseFloat(e.target.value));
+    document.getElementById('btnWav').onclick = () => {
+      if (!lastRendered) return;
+      const blob = encodeWav(lastRendered.buffer);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${lastRendered.id}.wav`;
+      a.click();
+    };
+
+    refreshTable();
+    const params = new URLSearchParams(location.search);
+    if (params.get('range')) {
+      const [a, b] = params.get('range').split(',').map((n) => parseInt(n, 10));
+      renderAll(a || 0, b || TRACKS.length);
+    } else if (params.get('auto') === 'all') {
+      renderAll(0, TRACKS.length);
+    } else if (params.get('track')) {
+      sel.value = params.get('track');
+      renderOne(sel.value).then(() => { window.__ready = true; });
+    } else {
+      renderOne(TRACKS[0].id).then(() => { window.__ready = true; });
+    }
+  </script>
+</body>
+</html>

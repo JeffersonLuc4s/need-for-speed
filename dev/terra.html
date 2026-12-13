@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>terra (dev)</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}#o{position:fixed;left:8px;top:8px;color:#fff;font:12px monospace;text-shadow:0 0 3px #000;white-space:pre}</style><canvas id="c"></canvas><div id="o"></div>
+<script type="module">
+// Bancada da terra: mundo parado, câmera livre. ?env=&cam=x,y,z,tx,ty,tz&tex=0 (sem texturas)&city=0 (sem cidade)&route=no1,no2&closed=1 (barreiras)
+// No console: shot([x,y,z,tx,ty,tz], env); at(x,z,yaw,alt,recuo) = câmera de perseguição sobre a pista.
+import { Renderer } from '../src/gfx/renderer.js'; import { Camera } from '../src/gfx/camera.js'; import { World } from '../src/world/world.js'; import { paintTextures } from '../src/world/textures/index.js'; import { buildRoute } from '../src/world/route.js';
+const q = new URLSearchParams(location.search), o = document.getElementById('o'), t0 = performance.now(), r = new Renderer(document.getElementById('c'), {}), w = World.create(), cam = new Camera(), t1 = performance.now();
+if (q.get('city') === '0') w.city.buildMeshes = async () => {};
+r.setEnvironment(q.get('env') || 'dia'); if (q.get('tex') !== '0') r.setWorldTextures(await paintTextures(), 512); const t2 = performance.now(); await w.buildMeshes(r); const t3 = performance.now();
+if (q.has('route')) window.barriers = w.setBarriers(buildRoute(w.network, q.get('route').split(','), { closed: q.has('closed') }));
+const set = c => { cam.pos = c.slice(0, 3); cam.target = c.slice(3); }; set(q.get('cam')?.split(',').map(Number) || [0, 400, 900, 0, 0, 0]);
+window.at = (x, z, yaw = 0, alt = 2.2, back = 6) => { const g = w.groundAt(x, z, w.network.nearest(x, z).y + 1), y = g.y; set([x + Math.sin(yaw) * back, y + alt, z + Math.cos(yaw) * back, x - Math.sin(yaw) * 12, y + 1, z - Math.cos(yaw) * 12]); };
+window.shot = (c, env) => { if (env) r.setEnvironment(env); set(c); };
+let last = performance.now(), n = 0; function frame(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; r.resize(); w.update(dt, t / 1000, cam); r.render(cam, dt, {}); o.textContent = `${r.stats.draws} draws ${(r.stats.tris / 1000) | 0}k tris ${r.stats.ms.toFixed(1)} ms | create ${(t1 - t0) | 0} tex ${(t2 - t1) | 0} malhas ${(t3 - t2) | 0} ms`; if (++n > 4) window.__ready = true; requestAnimationFrame(frame); }
+Object.assign(window, { w, r, cam }); requestAnimationFrame(frame);
+</script>

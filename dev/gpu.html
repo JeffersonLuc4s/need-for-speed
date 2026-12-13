@@ -1,0 +1,3 @@
+<!doctype html><meta charset="utf-8"><canvas id=c></canvas><pre id=o></pre><script>
+const g=c.getContext('webgl2');const e=g&&g.getExtension('WEBGL_debug_renderer_info');
+o.textContent=g?[g.getParameter(e.UNMASKED_RENDERER_WEBGL),'maxTex '+g.getParameter(g.MAX_TEXTURE_SIZE),'layers '+g.getParameter(g.MAX_ARRAY_TEXTURE_LAYERS),'cbf '+!!g.getExtension('EXT_color_buffer_float'),'aniso '+!!g.getExtension('EXT_texture_filter_anisotropic')].join('\n'):'sem webgl2';window.__ready=true</script>

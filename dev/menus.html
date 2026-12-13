@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Bancada — Menus · Corte de Giro</title>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/menus.css">
+  <style>
+    #tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #ui { position: fixed; inset: 0; pointer-events: none; }
+    #ui > * { pointer-events: auto; }
+  </style>
+</head>
+<body>
+  <canvas id="tela"></canvas>
+  <div id="ui"></div>
+  <script type="module">
+    import { Input } from '../src/core/input.js';
+    import { UI } from '../src/ui/ui.js';
+    import { RoadNetwork } from '../src/world/network.js';
+    import { PLAYER_CARS, CAR_BY_ID, defaultCustom, stockUpgrades, upgradePrice } from '../src/cars/catalog.js';
+    import { PART_OPTIONS } from '../src/cars/parts.js';
+
+    const qs = new URLSearchParams(location.search);
+    const screenName = qs.get('screen') || 'titulo';
+    const testCase = qs.get('case') || 'padrao';
+    const histKind = qs.get('kind') || 'cena';
+
+    // Malha viária real (para miniaturas de rota e tela de mapa)
+    const net = new RoadNetwork();
+
+    // Elenco e rivais fictícios da Dúzia Rubra
+    const CAST = {
+      tonho: { name: 'Tonho da Oficina', role: 'Mecânico', color: '#ffb020' },
+      babi:  { name: 'Babi "Faísca"', role: 'Olheira', color: '#39d5ff' },
+      n12:   { name: 'Caio "Mola"', nick: 'Mola', role: 'Vila Esperança', color: '#ff5a36', carId: 'pardal', district: 'Vila Esperança', bio: 'Começou entregando peça de madrugada. Conhece cada lombada da Vila de olho fechado.', quote: 'Freio só serve pra gastar pastilha.' },
+      n11:   { name: 'Duda "Pavio"', nick: 'Pavio', role: 'Centro', color: '#ff2b2b', carId: 'caicara', district: 'Centro', bio: 'Entra de lado em toda esquina do Centro e ri quando a traseira encosta no meio-fio.', quote: 'Se o pneu não cantar, você veio passear.' },
+      n10:   { name: 'Renato "Bússola"', nick: 'Bússola', role: 'Bairro Néon', color: '#39d5ff', carId: 'corisco', district: 'Bairro Néon', bio: 'Rei dos atalhos do Bairro Néon. Nunca perde um semáforo aberto.', quote: 'A linha reta é o caminho mais devagar.' },
+      n09:   { name: 'Lívia "Corte"', nick: 'Corte', role: 'Orla Dourada', color: '#ffb020', carId: 'kaze', district: 'Orla Dourada', bio: 'Corre na Orla sob chuva forte como se o asfalto estivesse seco.', quote: 'Troco de marcha quando o motor pede socorro.' },
+      n08:   { name: 'Beto "Guindaste"', nick: 'Guindaste', role: 'Porto Velho', color: '#58e07a', carId: 'imperador', district: 'Porto Velho', bio: 'Seis cilindros preparados no galpão do cais. Ninguém passa por fora nos contêineres.', quote: 'Peso bruto também faz curva.' },
+      n07:   { name: 'Téo "Rali"', nick: 'Rali', role: 'Serra do Corvo', color: '#e86a12', carId: 'kaminari', district: 'Serra do Corvo', bio: 'Tração integral e coragem demais nas descidas sem mureta da Serra.', quote: 'Terra, chuva ou asfalto: pé no porão.' },
+      n06:   { name: 'Márcia "V8"', nick: 'V8', role: 'Via Expressa', color: '#c8202c', carId: 'bandeirante', district: 'Via Expressa', bio: 'Dona das puxadas da madrugada no anel elevado.', quote: 'Ouve o ronco? É a última chance de sair da frente.' },
+      n05:   { name: 'Kenji "Turbina"', nick: 'Turbina', role: 'Bairro Néon', color: '#f08a12', carId: 'ryu', district: 'Bairro Néon', bio: 'Montou o biturbo peça por peça. Nunca perdeu um duelo no Néon.', quote: 'Pressão cheia antes da terceira.' },
+      n04:   { name: 'Heitor "Bisturi"', nick: 'Bisturi', role: 'Autódromo', color: '#3d6fa8', carId: 'adler', district: 'Autódromo de Santa Rita', bio: 'Ex-piloto de pista que trouxe cronômetro e frieza para a rua.', quote: 'Você ganha a curva na freada, não na saída.' },
+      n03:   { name: 'Soraia "Raposa"', nick: 'Raposa', role: 'Morro da Sentinela', color: '#9c5cff', carId: 'kitsune', district: 'Morro da Sentinela', bio: 'A polícia já tentou cercar o Morro quatro vezes. Só acharam rastro de borracha.', quote: 'A sirene é minha música de largada.' },
+      n02:   { name: 'Vitor "Cunha"', nick: 'Cunha', role: 'Campo Velho', color: '#f0c419', carId: 'fulmine', district: 'Campo Velho', bio: 'Doze cilindros italianos ecoando na pista de pouso abandonada.', quote: 'Trezentos por hora é só aquecimento.' },
+      n01:   { name: 'O Fantasma', nick: 'Fantasma', role: 'Porto Rubro', color: '#ff2b2b', carId: 'fantasma', district: 'Porto Rubro', bio: 'Um Imperador preto sem placa que some no túnel antes da polícia chegar.', quote: 'Se você me alcançar, a chave é sua.' },
+    };
+
+    const longName = testCase === 'longo' ? 'Alexandre Vasconcelos da Silva Neto' : 'Rafael "Rafa"';
+    const isRich = testCase === 'rico' || testCase === 'longo';
+    const isEmpty = testCase === 'vazio';
+    const isLocked = testCase === 'bloqueado';
+    const isDone = testCase === 'completo';
+
+    // Dados simulados de vagas
+    const slots = isEmpty ? [null, null, null] : [
+      { name: longName, chapter: isDone ? 12 : 3, chapterName: isDone ? 'O Fantasma' : 'Noite no Bairro Néon', progress: isDone ? 1 : .34, playTime: 16420, carId: isDone ? 'fantasma' : 'corisco', cash: isRich ? 4850900 : 68500 },
+      { name: 'Camila', chapter: 1, chapterName: 'Vila Esperança', progress: .09, playTime: 2800, carId: 'pardal', cash: 14200 },
+      null,
+    ];
+
+    const stateData = {
+      cash: isRich ? 4850900 : isLocked ? 1200 : 68500,
+      rep: isRich || isDone ? 18500 : isLocked ? 0 : 1450,
+      garage: isEmpty ? [] : [
+        { uid: 'c1', carId: 'corisco', upgrades: { ...stockUpgrades(), motor: 2, turbo: 1, pneus: 2, freios: 1 }, custom: defaultCustom('corisco'), parts: ['rims:1', 'spoiler:2'], km: 142.6 },
+        { uid: 'c2', carId: 'pardal', upgrades: { ...stockUpgrades(), motor: 1 }, custom: defaultCustom('pardal'), parts: [], km: 58.2 },
+      ],
+      carUid: 'c1',
+      stats: isEmpty ? {} : {
+        playTime: 16420, races: 28, wins: 19, podiums: 25, distance: 200800, topSpeed: 264, bestDrift: 34200,
+        overtakes: 114, crashes: 37, pursuits: 9, escapes: 8, busted: 1, bounty: 48500, disabled: 14, roadblocks: 7,
+        cashEarned: isRich ? 6250000 : 185000, cashSpent: 116500, carsBought: 2, partsBought: 11, freeRides: 6,
+      },
+    };
+
+    const chapters = isEmpty ? [] : [
+      { id: 'c01', n: 1, name: 'Vila Esperança', subtitle: 'As primeiras noites na rua', district: 'Vila Esperança', rival: 'n12', events: ['c01-e01'], boss: ['c01-b'], unlocked: true, done: true, wins: 4, total: 4, progress: 1 },
+      { id: 'c02', n: 2, name: 'Centro Molhado', subtitle: 'Asfalto liso e curva fechada', district: 'Centro', rival: 'n11', events: ['c02-e01'], boss: ['c02-b'], unlocked: !isLocked, done: !isLocked, wins: isLocked ? 0 : 5, total: 5, progress: isLocked ? 0 : 1 },
+      { id: 'c03', n: 3, name: 'Noite no Bairro Néon', subtitle: 'Atalhos, placas acesas e polícia perto', district: 'Bairro Néon', rival: 'n10', events: ['c03-e01', 'c03-e02', 'c03-e03', 'c03-e04'], boss: ['c03-chefe'], unlocked: !isLocked, done: isDone, wins: isDone ? 5 : isLocked ? 0 : 2, total: 5, progress: isDone ? 1 : isLocked ? 0 : .45 },
+      { id: 'c04', n: 4, name: 'Orla Dourada', subtitle: 'Retas longas à beira da baía', district: 'Orla Dourada', rival: 'n09', events: [], boss: ['c04-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c05', n: 5, name: 'Porto Velho', subtitle: 'Contêineres e aço frio', district: 'Porto Velho', rival: 'n08', events: [], boss: ['c05-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c06', n: 6, name: 'Serra do Corvo', subtitle: 'Neblina e grampo fechado', district: 'Serra do Corvo', rival: 'n07', events: [], boss: ['c06-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c07', n: 7, name: 'Via Expressa', subtitle: 'Três faixas a mais de duzentos', district: 'Via Expressa', rival: 'n06', events: [], boss: ['c07-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c08', n: 8, name: 'Pressão Máxima', subtitle: 'Os biturbos do Néon', district: 'Bairro Néon', rival: 'n05', events: [], boss: ['c08-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c09', n: 9, name: 'Autódromo de Santa Rita', subtitle: 'Cronômetro limpo na madrugada', district: 'Autódromo de Santa Rita', rival: 'n04', events: [], boss: ['c09-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c10', n: 10, name: 'Morro da Sentinela', subtitle: 'Sirenes em todas as saídas', district: 'Morro da Sentinela', rival: 'n03', events: [], boss: ['c10-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c11', n: 11, name: 'Campo Velho', subtitle: 'Pista de pouso e doze cilindros', district: 'Campo Velho', rival: 'n02', events: [], boss: ['c11-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+      { id: 'c12', n: 12, name: 'O Fantasma', subtitle: 'Quem manda em Porto Rubro', district: 'Porto Rubro', rival: 'n01', events: [], boss: ['c12-b'], unlocked: isDone, done: isDone, wins: isDone ? 5 : 0, total: 5, progress: isDone ? 1 : 0 },
+    ];
+
+    const evStatus = (st) => isDone ? 'vencido' : isLocked ? 'bloqueado' : st;
+    const eventsByCh = {
+      1: [
+        { id: 'c01-e01', chapter: 1, name: 'Volta da Bolsa', mode: 'circuito', route: 'bolsa', laps: 2, env: 'noite', police: 0, required: true, status: evStatus('vencido'), medal: 3, best: { time: 112.45, pos: 1 }, rewards: { cash: 4500, rep: 250 }, brief: 'Primeiro teste nas ruas do Centro.', opponents: [{ name: 'Zé', carId: 'pardal', upg: 1 }, { name: 'Léo', carId: 'caicara', upg: 1 }] },
+      ],
+      2: [
+        { id: 'c02-e01', chapter: 2, name: 'Circuito do Correio', mode: 'circuito', route: 'correio', laps: 3, env: 'noite_chuva', police: 1, required: true, status: evStatus('vencido'), medal: 2, best: { time: 184.1, pos: 1 }, rewards: { cash: 7500, rep: 420 }, brief: 'Chuva fina e curvas de 90 graus.', opponents: [{ name: 'Pavio', carId: 'caicara', upg: 2 }, { name: 'Breno', carId: 'civitas', upg: 1.5 }] },
+      ],
+      3: [
+        { id: 'c03-e01', chapter: 3, name: testCase === 'longo' ? 'Grande Circuito Noturno da Quadra do Dragão no Bairro Néon' : 'Quadra do Dragão', mode: 'circuito', route: 'dragao', laps: 3, env: 'noite_chuva', police: 2, required: true, status: evStatus('novo'), medal: 0, rewards: { cash: isRich ? 125000 : 12000, rep: 680 }, brief: 'Três voltas sob chuva fina entre as galerias acesas do Bairro Néon.', opponents: [{ name: 'Bússola', carId: 'corisco', upg: 2 }, { name: 'Kiko', carId: 'kaze', upg: 2 }, { name: 'Nanda', carId: 'civitas', upg: 2.5 }] },
+        { id: 'c03-e02', chapter: 3, name: 'Rota do Motoboy', mode: 'sprint', route: 'motoboy', laps: 1, env: 'noite', police: 1, required: true, status: evStatus('vencido'), medal: 3, best: { time: 146.82, pos: 1 }, rewards: { cash: 9800, rep: 520 }, brief: 'De Vila Esperança até o coração do Néon sem tirar o pé.', opponents: [{ name: 'Juca', carId: 'imperador', upg: 1.5 }, { name: 'Davi', carId: 'corisco', upg: 1.5 }] },
+        { id: 'c03-e03', chapter: 3, name: 'Labirinto de Borracha', mode: 'drift', route: 'labirinto', laps: 1, env: 'noite', police: 0, required: false, status: evStatus('disputado'), medal: 1, best: { score: 24800 }, rewards: { cash: 8500, rep: 450 }, brief: 'Mantenha o carro de lado nas travessas estreitas para multiplicar pontos.', opponents: [] },
+        { id: 'c03-e04', chapter: 3, name: 'Caça aos Radares', mode: 'radar', route: 'correio', laps: 1, env: 'entardecer', police: 3, required: true, status: evStatus('novo'), medal: 0, rewards: { cash: 11200, rep: 600 }, brief: 'Passe voando pelos seis radares fixos. A polícia não gosta de flash.', opponents: [{ name: 'Tânia', carId: 'kaze', upg: 2 }] },
+        { id: 'c03-chefe', chapter: 3, name: 'Duelo contra Bússola', mode: 'duelo', route: 'labirinto', laps: 2, env: 'noite_chuva', police: 2, required: true, boss: 'n10', legs: [{ route: 'labirinto', laps: 2, mode: 'circuito', env: 'noite_chuva' }, { route: 'motoboy', laps: 1, mode: 'sprint', env: 'noite' }], status: evStatus(isDone ? 'vencido' : 'bloqueado'), medal: isDone ? 3 : 0, rewards: { cash: 25000, rep: 1500 }, brief: 'Melhor de duas pernas pelo controle do Bairro Néon.', opponents: [{ name: 'Renato "Bússola"', carId: 'corisco', upg: 3 }] },
+      ],
+    };
+
+    const career = {
+      cast: CAST,
+      get cash() { return stateData.cash; },
+      get rep() { return stateData.rep; },
+      get car() { return stateData.garage.find(c => c.uid === stateData.carUid) || stateData.garage[0] || null; },
+      level: () => ({ level: isDone ? 20 : 6, name: isDone ? 'Lenda Rubra' : 'Rato de Rua' }),
+      progress: () => isEmpty ? 0 : isDone ? 1 : .34,
+      chapters: () => chapters,
+      eventsOf: n => eventsByCh[n] || [],
+      status: id => { for (const k in eventsByCh) { const e = eventsByCh[k].find(x => x.id === id); if (e) return e.status; } return 'bloqueado'; },
+      requirements: n => ({
+        ok: isDone,
+        items: isDone ? [] : [
+          { id: 'wins', label: 'Vitórias obrigatórias no capítulo', value: isLocked ? 0 : 2, target: 3, ok: false },
+          { id: 'rep', label: 'Reputação na rua', value: stateData.rep, target: 1800, ok: stateData.rep >= 1800 },
+          { id: 'esc', label: 'Fugir da polícia uma vez', value: 1, target: 1, ok: true },
+        ],
+      }),
+      canChallengeBoss: () => isDone,
+      garage: () => stateData.garage,
+      carOffers: () => PLAYER_CARS.filter(c => !c.special).map(c => ({
+        carId: c.id, price: c.price,
+        locked: isLocked ? true : c.tier > (isRich || isDone ? 5 : 3),
+        reason: isLocked ? 'Avance na carreira.' : c.tier > 3 ? `Libera no Capítulo ${c.tier * 2}` : '',
+        owned: stateData.garage.some(g => g.carId === c.id),
+      })),
+      upgradeOffers: () => [],
+      selectCar(uid) { stateData.carUid = uid; return { ok: true }; },
+      buyCar(carId) {
+        const c = CAR_BY_ID[carId]; if (!c) return { ok: false, reason: 'Carro inválido.' };
+        if (stateData.cash < c.price) return { ok: false, reason: 'Sem dinheiro.' };
+        stateData.cash -= c.price;
+        const uid = 'c' + (stateData.garage.length + 1);
+        stateData.garage.push({ uid, carId, upgrades: stockUpgrades(), custom: defaultCustom(carId), parts: [], km: 0 });
+        stateData.carUid = uid;
+        return { ok: true };
+      },
+      sellCar(uid) {
+        if (stateData.garage.length <= 1) return { ok: false, reason: 'Não dá para ficar a pé.' };
+        const idx = stateData.garage.findIndex(c => c.uid === uid); if (idx < 0) return { ok: false };
+        const c = CAR_BY_ID[stateData.garage[idx].carId]; stateData.cash += Math.round((c?.price || 10000) * .55);
+        stateData.garage.splice(idx, 1); stateData.carUid = stateData.garage[0].uid; return { ok: true };
+      },
+      buyUpgrade(upId, level) {
+        const car = this.car; if (!car) return { ok: false };
+        const price = upgradePrice(CAR_BY_ID[car.carId], upId, level);
+        if (stateData.cash < price) return { ok: false, reason: 'Sem dinheiro.' };
+        stateData.cash -= price; car.upgrades[upId] = level; return { ok: true };
+      },
+      buyPart(slot, id) {
+        const car = this.car; if (!car) return { ok: false };
+        const opt = PART_OPTIONS[slot]?.find(o => o.id === id);
+        if (opt?.price && stateData.cash < opt.price) return { ok: false, reason: 'Sem dinheiro.' };
+        if (opt?.price) stateData.cash -= opt.price;
+        car.parts.push(`${slot}:${id}`); return { ok: true };
+      },
+      setCustom(custom) { const car = this.car; if (car) car.custom = custom; return { ok: true }; },
+      prizes: () => [
+        { id: 'carro', title: 'Corisco GTI do Bússola', desc: 'Leva o carro dele pronto para sua garagem.' },
+        { id: 'dinheiro', title: 'R$ 30.000 em espécie', desc: 'Dinheiro limpo direto no caixa.' },
+        { id: 'peca', title: 'Kit Turbo Nível 3', desc: 'Instalação imediata sem custo.' },
+      ],
+      claimPrize: () => ({ ok: true }),
+      mapMarkers: () => [{ id: 'rad-1', x: 320, z: 1410, kind: 'radar', label: 'Radar da Orla', sub: 'Meta: 215 km/h' }],
+    };
+
+    // Showroom 2D estiloso no canvas atrás (mostra enquadramento real via setFrame e cor ao vivo!)
+    const canvas = document.getElementById('tela');
+    const showroom = {
+      carId: 'corisco', custom: defaultCustom('corisco'), frame: [.5, .56], angle: .4, zoomV: 1, focusPart: 'geral', stage: 'garagem',
+      setCar(id, custom) { this.carId = id; this.custom = custom || defaultCustom(id); },
+      setCustom(custom) { this.custom = custom; },
+      setFrame(cx, cy) { this.frame = [cx, cy]; },
+      setStage(st) { this.stage = st; },
+      focus(part) { this.focusPart = part; },
+      orbit(dx) { this.angle += dx; },
+      zoom(d) { this.zoomV = Math.max(.7, Math.min(1.5, this.zoomV - d)); },
+      draw(t) {
+        const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+        const c = canvas.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // fundo garagem úmida noturna
+        const g = c.createRadialGradient(w * this.frame[0], h * this.frame[1], 20, w * this.frame[0], h * this.frame[1], Math.max(w, h) * .7);
+        g.addColorStop(0, '#1e2430'); g.addColorStop(.55, '#0b0d13'); g.addColorStop(1, '#050608');
+        c.fillStyle = g; c.fillRect(0, 0, w, h);
+        // chão refletivo
+        const cy = h * this.frame[1] + 50, cx = w * this.frame[0];
+        c.strokeStyle = 'rgba(255,176,32,.08)'; c.lineWidth = 1;
+        for (let i = -8; i <= 8; i++) { c.beginPath(); c.moveTo(cx + i * 70, cy); c.lineTo(cx + i * 220, h); c.stroke(); }
+        // silhueta do carro com cor e néon da personalização
+        const col = this.custom?.paint?.color || '#d9dde2', neon = this.custom?.neon;
+        c.save(); c.translate(cx, cy - 28); c.scale(this.zoomV, this.zoomV);
+        if (neon) { c.fillStyle = neon; c.globalAlpha = .35; c.beginPath(); c.ellipse(0, 32, 130, 22, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; }
+        c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.ellipse(0, 30, 122, 18, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = col; c.beginPath();
+        c.moveTo(-112, 18); c.lineTo(-104, -6); c.lineTo(-54, -14); c.lineTo(-22, -40); c.lineTo(44, -40); c.lineTo(86, -12); c.lineTo(116, -2); c.lineTo(114, 18); c.closePath(); c.fill();
+        c.fillStyle = `rgba(10,14,22,${.4 + (this.custom?.tint ?? .35) * .55})`;
+        c.beginPath(); c.moveTo(-44, -14); c.lineTo(-18, -35); c.lineTo(38, -35); c.lineTo(72, -14); c.closePath(); c.fill();
+        c.fillStyle = '#ff2b2b'; c.fillRect(-111, -4, 10, 8);
+        c.fillStyle = '#fff4dc'; c.fillRect(104, -3, 10, 7);
+        for (const wx of [-68, 68]) {
+          c.fillStyle = '#090b0f'; c.beginPath(); c.arc(wx, 18, 22, 0, Math.PI * 2); c.fill();
+          c.fillStyle = this.custom?.rimColor || '#c9ccd2'; c.beginPath(); c.arc(wx, 18, 13 + (this.custom?.rimSize || 0), 0, Math.PI * 2); c.fill();
+        }
+        c.fillStyle = 'rgba(242,237,226,.55)'; c.font = 'italic 700 12px Bahnschrift, sans-serif'; c.textAlign = 'center';
+        c.fillText(`${(CAR_BY_ID[this.carId]?.fullName || this.carId).toUpperCase()} · FOCO: ${this.focusPart.toUpperCase()}`, 0, 62);
+        c.restore();
+      },
+    };
+
+    const settings = { quality: 'alta', scale: 1, retro: false, motionBlur: true, fov: 70, shake: 1, volMaster: .9, volMusic: .7, volSfx: .9, volEngine: .9, difficulty: 'normal', autoGear: true, steerAssist: .3, abs: true, tc: true, vibration: true, hudScale: 1, minimapRotate: true, camera: 'perto', units: 'kmh' };
+    const input = new Input(window, settings);
+    const app = {
+      settings, input, career, showroom, world: { network: net }, state: 'garagem',
+      profile: { name: longName, stats: stateData.stats, save() {} },
+      event: eventsByCh[3][0],
+      audio: { play() {}, unlock() {}, music: { play() {}, next() {}, now: { title: 'Asfalto Quente', artist: 'Banda Rubra' } } },
+      slotInfo: i => slots[i] || null,
+      exportSlot: i => slots[i] ? JSON.stringify(slots[i]) : null,
+      importSlot: (i, txt) => { try { const d = JSON.parse(txt); slots[i] = d; return { ok: true }; } catch { return { ok: false, reason: 'Texto inválido.' }; } },
+      newGame(slot, name) { slots[slot] = { name, chapter: 1, chapterName: 'Vila Esperança', progress: 0, playTime: 0, carId: 'pardal', cash: 25000 }; app.profile.name = name; stateData.cash = 68500; ui.show('central'); },
+      loadGame(slot) { if (!slots[slot]) return false; app.profile.name = slots[slot].name; ui.show('central'); return true; },
+      deleteGame(slot) { slots[slot] = null; },
+      save() {},
+      applySettings(p) { Object.assign(settings, p); },
+      goTitle() { app.state = 'demo'; ui.show('titulo'); },
+      goGarage(s = 'central', p = {}) { app.state = 'garagem'; ui.show(s, p); },
+      freeroam() { ui.toast('Iniciando passeio livre em Porto Rubro.', 'info'); },
+      startEvent(id) { ui.toast(`Largando no evento ${id}.`, 'ok'); window.__startedEvent = id; },
+      restart() { ui.toast('Recomeçando a prova.', 'info'); },
+      quitEvent() { ui.show('eventos'); },
+      resume() { ui.toast('Voltando para a pista.', 'info'); },
+      finishResults() { ui.show('eventos'); },
+      setGps(x, z, label) { window.__gps = { x, z, label }; },
+    };
+
+    const ui = new UI(document.getElementById('ui'), app);
+    window.__ui = ui; window.__app = app;
+
+    // Parâmetros extras para telas específicas
+    const screenParams = {
+      vagas: { modo: qs.get('modo') || 'carregar' },
+      historia: {
+        scene: {
+          id: 'sc-03', kind: histKind, title: histKind === 'jornal' ? 'Corrida clandestina para o Bairro Néon' : 'Recado do Tonho', place: 'Garagem do Tonho',
+          lines: histKind === 'jornal'
+            ? [{ who: 'jornal', text: 'Moradores acordaram com o ronco de quatro motores na madrugada de domingo.' }, { who: 'jornal', text: 'A polícia montou bloqueio na Avenida Central, mas os carros sumiram antes do amanhecer.' }, { who: 'babi', text: '“Eles nunca pegam quem conhece os becos.”' }]
+            : histKind === 'sms'
+            ? [{ who: 'babi', text: 'Chegou novidade na garagem. O Bússola marcou a Quadra do Dragão pra hoje.' }, { who: 'jogador', text: 'Tô saindo da oficina agora. Leva o cronômetro.' }, { who: 'babi', text: 'Chuva apertou no Néon. Pneu quente ou muro.' }]
+            : [{ who: 'tonho', text: 'Fechei o capô agora. Esse Corisco tá puxando em segunda como nunca.' }, { who: 'babi', text: 'Bom saber, porque o Bússola já espalhou seu nome no Bairro Néon.' }, { who: 'tonho', text: 'Não entra quente demais na curva do viaduto. O asfalto ali hoje é sabão.' }],
+        },
+        onEnd: () => ui.show('central'),
+      },
+      resultado: {
+        event: eventsByCh[3][0],
+        result: {
+          eventId: 'c03-e01', mode: 'circuito', win: qs.get('win') !== '0', pos: qs.get('win') === '0' ? 3 : 1, total: 4,
+          time: 192.48, bestLap: 61.84, topSpeed: 248, medal: qs.get('win') === '0' ? 1 : 3,
+          standings: [
+            { name: longName, carId: 'corisco', time: 192.48, pos: 1, isPlayer: true },
+            { name: 'Renato "Bússola"', carId: 'corisco', time: 193.92, pos: 2 },
+            { name: 'Kiko', carId: 'kaze', time: 196.15, pos: 3 },
+            { name: 'Nanda', carId: 'civitas', time: 199.04, pos: 4 },
+          ],
+        },
+        gain: {
+          cash: isRich ? 125000 : 12000, rep: 680, record: true,
+          levelUp: { level: 7, name: 'Dono da Noite' },
+          unlocked: [{ kind: 'peca', label: 'Aerofólio Asa GT' }, { kind: 'evento', label: 'Duelo contra Bússola' }],
+          prize: qs.get('prize') === '1' ? 'n10' : null,
+        },
+      },
+      pausa: { event: eventsByCh[3][0] },
+      carregando: { event: eventsByCh[3][0] },
+    };
+
+    if (['abertura', 'titulo', 'vagas', 'creditos'].includes(screenName)) app.state = 'demo';
+    if (['pausa', 'resultado'].includes(screenName)) app.state = 'corrida';
+    ui.show(screenName, screenParams[screenName] || {});
+    if (screenName === 'carregando') ui.loading(.68, 'Erguendo Porto Rubro');
+
+    let last = performance.now();
+    function loop(t) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(.1, (t - last) / 1000); last = t;
+      input.update(dt);
+      if (ui.backdrop !== 'nada') showroom.draw(t / 1000);
+      ui.update(dt);
+    }
+    requestAnimationFrame(loop);
+    window.__ready = true;
+  </script>
+</body>
+</html>

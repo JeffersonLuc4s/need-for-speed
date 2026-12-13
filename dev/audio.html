@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CORTE DE GIRO — Bancada de Áudio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px; background: #07080b; color: #f2ede2; font: 12px/1.35 Consolas, 'Segoe UI', monospace; }
+  h1 { margin: 0 0 8px; font-size: 16px; color: #ff2b2b; letter-spacing: 1px; text-transform: uppercase; }
+  h2 { margin: 0 0 6px; font-size: 12px; color: #ffb020; text-transform: uppercase; letter-spacing: .6px; }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; }
+  .panel { background: #10131a; border: 1px solid #242a38; padding: 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  canvas { width: 100%; display: block; background: #050609; border: 1px solid #1e2430; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { padding: 3px 5px; border-bottom: 1px solid #1d2230; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: #9aa4b8; font-weight: normal; }
+  .ok { color: #58e07a; }
+  .warn { color: #ffb020; }
+  .bad { color: #ff2b2b; }
+  .kpi { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 10px; }
+  .card { background: #10131a; border-left: 3px solid #ff2b2b; padding: 6px 8px; }
+  .card .v { font-size: 15px; font-weight: bold; }
+  .card .l { font-size: 10px; color: #8c96ab; text-transform: uppercase; }
+  button, select { background: #191f2d; color: #f2ede2; border: 1px solid #323c52; padding: 4px 8px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #ff2b2b; }
+</style>
+</head>
+<body>
+<h1>CORTE DE GIRO — Bancada de Verificação de Áudio</h1>
+<div class="row">
+  <select id="carSel"></select>
+  <button id="btnPlayCar">Ouvir Motor (3s)</button>
+  <select id="sfxSel"></select>
+  <button id="btnPlaySfx">Ouvir SFX</button>
+  <span id="status" style="color:#9aa4b8">Renderizando offline...</span>
+</div>
+
+<div class="kpi" id="kpis"></div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>Varredura 1000 → 8000 RPM (Espectrograma &amp; Forma de Onda — Ryu I6)</h2>
+    <canvas id="specSweep" width="760" height="220"></canvas>
+    <canvas id="waveSweep" width="760" height="72" style="margin-top:6px"></canvas>
+    <h2 style="margin-top:10px">Comparação dos 16 Motores (Centroide Espectral Hz &amp; F_ignição vs Pico)</h2>
+    <canvas id="carsChart" width="760" height="170"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2>Níveis por Categoria (RMS / Pico dBFS / DC / NaN)</h2>
+    <table id="catTable"><thead><tr><th>Categoria</th><th>Itens</th><th>RMS dB</th><th>Pico dB</th><th>Max DC</th><th>Status</th></tr></thead><tbody></tbody></table>
+
+    <h2 style="margin-top:10px">Métricas dos 16 Motores (4000 RPM carga)</h2>
+    <div style="max-height:290px;overflow:auto">
+      <table id="carTable"><thead><tr><th>Carro</th><th>Layout</th><th>F_esp Hz</th><th>Centr Hz</th><th>Pico dB</th><th>Emenda</th><th>Prep ms</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { PLAYER_CARS } from '../src/cars/catalog.js';
+import { buildEngineProfile, synthesizeEngineLoop, EngineBank, PlayerEngine } from '../src/audio/engine.js';
+import { SFX_NAMES, UI_SFX, triggerOneShot } from '../src/audio/sfx.js';
+import { buildTunnelIR } from '../src/audio/ambience.js';
+import { AudioEngine } from '../src/audio/audio.js';
+
+const SR = 44100;
+const dB = v => 20 * Math.log10(Math.max(1e-7, v));
+
+// Radix-2 FFT in-place para análise espectral rápida
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len;
+    const wRe = Math.cos(ang), wIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cRe = 1, cIm = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const uRe = re[i + j], uIm = im[i + j];
+        const vRe = re[i + j + len / 2] * cRe - im[i + j + len / 2] * cIm;
+        const vIm = re[i + j + len / 2] * cIm + im[i + j + len / 2] * cRe;
+        re[i + j] = uRe + vRe; im[i + j] = uIm + vIm;
+        re[i + j + len / 2] = uRe - vRe; im[i + j + len / 2] = uIm - vIm;
+        const nRe = cRe * wRe - cIm * wIm;
+        cIm = cRe * wIm + cIm * wRe; cRe = nRe;
+      }
+    }
+  }
+}
+
+function analyzeSignal(buf, sr = SR) {
+  let peak = 0, sumSq = 0, sum = 0, nans = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const v = buf[i];
+    if (!Number.isFinite(v)) { nans++; continue; }
+    const a = Math.abs(v);
+    if (a > peak) peak = a;
+    sumSq += v * v;
+    sum += v;
+  }
+  const rms = Math.sqrt(sumSq / Math.max(1, buf.length));
+  const dc = Math.abs(sum / Math.max(1, buf.length));
+  const splice = buf.length > 2 ? Math.abs(buf[0] - buf[buf.length - 1]) : 0;
+
+  // Espectro (janela Hann 4096)
+  const N = 4096;
+  const re = new Float32Array(N), im = new Float32Array(N);
+  const off = Math.max(0, (buf.length - N) >> 1);
+  for (let i = 0; i < N && off + i < buf.length; i++) {
+    const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    re[i] = buf[off + i] * w;
+  }
+  fft(re, im);
+  let num = 0, den = 0, maxMag = 0, peakBin = 1;
+  const mag = new Float32Array(N >> 1);
+  for (let i = 1; i < N >> 1; i++) {
+    const m = Math.hypot(re[i], im[i]);
+    mag[i] = m;
+    const f = i * sr / N;
+    num += f * m; den += m;
+    if (m > maxMag && f > 25) { maxMag = m; peakBin = i; }
+  }
+  const centroid = den > 0 ? num / den : 0;
+  const peakFreq = peakBin * sr / N;
+  return { peak, peakDb: dB(peak), rms, rmsDb: dB(rms), dc, splice, nans, centroid, peakFreq, mag, N, sr };
+}
+
+function energyAtFreq(spec, freq) {
+  const bin = Math.round(freq * spec.N / spec.sr);
+  let e = 0;
+  for (let b = Math.max(1, bin - 2); b <= Math.min(spec.mag.length - 1, bin + 2); b++) {
+    e += spec.mag[b] * spec.mag[b];
+  }
+  return Math.sqrt(e);
+}
+
+// 1. Renderiza varredura 1000 -> 8000 RPM em OfflineAudioContext
+async function renderSweep(carId = 'ryu') {
+  const dur = 3.0;
+  const off = new OfflineAudioContext(1, Math.round(dur * SR), SR);
+  const bank = new EngineBank(off);
+  const eng = new PlayerEngine(off, bank, off.destination, null);
+  eng.setCar(carId);
+  const prof = buildEngineProfile(carId);
+  const steps = 180;
+  for (let s = 0; s <= steps; s++) {
+    const t = (s / steps) * dur;
+    const rpm = 1000 + (7000 * s) / steps;
+    const bands = prof.bands;
+    const rpmNorm = Math.min(1, Math.max(0, (rpm - prof.idle) / (prof.redline - prof.idle)));
+    for (let i = 0; i < bands.length; i++) {
+      let w = 0;
+      if (i === 0 && rpm <= bands[0]) w = 1;
+      else if (i === bands.length - 1 && rpm >= bands[bands.length - 1]) w = 1;
+      else if (i > 0 && rpm >= bands[i - 1] && rpm <= bands[i]) {
+        const u = (rpm - bands[i - 1]) / (bands[i] - bands[i - 1]);
+        w = u * u * (3 - 2 * u);
+      } else if (i < bands.length - 1 && rpm > bands[i] && rpm < bands[i + 1]) {
+        const u = (rpm - bands[i]) / (bands[i + 1] - bands[i]);
+        w = 1 - u * u * (3 - 2 * u);
+      }
+      const ew = Math.sqrt(Math.max(0, Math.min(1, w)));
+      const rate = Math.min(2.25, Math.max(0.38, rpm / bands[i]));
+      eng.sources[i * 2].playbackRate.setValueAtTime(rate, t);
+      eng.sources[i * 2 + 1].playbackRate.setValueAtTime(rate, t);
+      eng.bandGainsL[i].gain.setValueAtTime(ew * 0.92, t);
+      eng.bandGainsC[i].gain.setValueAtTime(ew * 0.14, t);
+    }
+    eng.toneFilter.frequency.setValueAtTime(1400 + rpmNorm * 5800, t);
+    eng.outGain.gain.setValueAtTime(0.42 + rpmNorm * 0.18, t);
+  }
+  const rendered = await off.startRendering();
+  return rendered.getChannelData(0);
+}
+
+// 2. Desenha espectrograma e forma de onda
+function drawSpectrogram(canvas, data, sr = SR) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#050609';
+  ctx.fillRect(0, 0, W, H);
+  const N = 1024;
+  const cols = Math.min(W, 240);
+  const hop = Math.max(1, Math.floor((data.length - N) / cols));
+  const re = new Float32Array(N), im = new Float32Array(N);
+  const maxHz = 2400;
+  const maxBin = Math.min(N >> 1, Math.ceil(maxHz * N / sr));
+  const colW = W / cols;
+
+  for (let c = 0; c < cols; c++) {
+    const off = c * hop;
+    for (let i = 0; i < N; i++) {
+      const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+      re[i] = (data[off + i] || 0) * w;
+      im[i] = 0;
+    }
+    fft(re, im);
+    for (let b = 1; b < maxBin; b++) {
+      const m = Math.hypot(re[b], im[b]) / (N * 0.25);
+      const v = Math.min(1, Math.max(0, (dB(m) + 64) / 56));
+      if (v < 0.03) continue;
+      const y = H - (b / maxBin) * H;
+      const h = Math.max(1.5, H / maxBin + 0.5);
+      // Paleta fogo: azul escuro -> vermelho giro -> âmbar -> osso
+      const r = Math.round(Math.min(255, v * 360));
+      const g = Math.round(Math.max(0, (v - 0.35) * 320));
+      const bl = Math.round(v < 0.35 ? v * 280 : Math.max(0, (v - 0.7) * 400));
+      ctx.fillStyle = `rgb(${r},${g},${bl})`;
+      ctx.fillRect(c * colW, y - h, colW + 0.6, h);
+    }
+  }
+  // Grade de referência (Hz e RPM)
+  ctx.strokeStyle = 'rgba(242,237,226,0.16)';
+  ctx.fillStyle = '#9aa4b8';
+  ctx.font = '10px Consolas';
+  for (let hz = 400; hz <= 2000; hz += 400) {
+    const y = H - (hz / maxHz) * H;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillText(hz + ' Hz', 4, y - 2);
+  }
+  for (let r = 1000; r <= 8000; r += 1000) {
+    const x = ((r - 1000) / 7000) * W;
+    ctx.fillText(r + 'rpm', Math.min(W - 42, x + 2), H - 4);
+  }
+}
+
+function drawWaveform(canvas, data) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#050609'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#39d5ff'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  const step = Math.max(1, Math.floor(data.length / W));
+  for (let x = 0; x < W; x++) {
+    let mn = 1, mx = -1;
+    const base = x * step;
+    for (let j = 0; j < step && base + j < data.length; j++) {
+      const v = data[base + j];
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    ctx.moveTo(x + 0.5, (0.5 - mx * 0.45) * H);
+    ctx.lineTo(x + 0.5, (0.5 - mn * 0.45) * H);
+  }
+  ctx.stroke();
+  // Linhas de -1 dBFS
+  ctx.strokeStyle = 'rgba(255,43,43,0.45)';
+  const lim = 0.891 * 0.45 * H;
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.5 - lim); ctx.lineTo(W, H * 0.5 - lim);
+  ctx.moveTo(0, H * 0.5 + lim); ctx.lineTo(W, H * 0.5 + lim);
+  ctx.stroke();
+}
+
+function drawCarsChart(canvas, rows) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#050609'; ctx.fillRect(0, 0, W, H);
+  const bw = (W - 24) / rows.length;
+  const maxC = Math.max(...rows.map(r => r.centroid), 1200);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const x = 12 + i * bw;
+    const h = (r.centroid / maxC) * (H - 36);
+    const col = r.layout === 'V12' ? '#39d5ff' : r.layout === 'V8' ? '#ff2b2b' : r.layout.startsWith('B') ? '#ffb020' : r.layout === 'I6' ? '#58e07a' : '#b8c4dc';
+    ctx.fillStyle = col;
+    ctx.fillRect(x + 4, H - 22 - h, bw - 8, h);
+    ctx.fillStyle = '#d4dae6';
+    ctx.font = '9px Consolas';
+    ctx.fillText(r.id.slice(0, 6), x + 2, H - 8);
+    ctx.fillText(Math.round(r.centroid), x + 4, H - 25 - h);
+  }
+}
+
+// 3. Renderiza todos os 34 SFX em OfflineAudioContext e mede RMS/Pico/DC/NaN
+async function testAllSfx() {
+  const results = [];
+  // Reaproveita um OfflineAudioContext por som (curto: 0.7 s)
+  const tmp = new OfflineAudioContext(1, SR, SR);
+  // Gera ruídos compatíveis com cada contexto via função leve
+  const makeNoises = (ctx) => {
+    let s = 0x1234567;
+    const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296 * 2 - 1; };
+    const mk = (fn) => {
+      const b = ctx.createBuffer(1, SR, SR);
+      fn(b.getChannelData(0), SR, rand);
+      return b;
+    };
+    const white = mk((d, n, r) => { for (let i = 0; i < n; i++) d[i] = r() * 0.65; });
+    const pink = mk((d, n, r) => {
+      let b0=0,b1=0,b2=0;
+      for (let i = 0; i < n; i++) { const w = r(); b0=0.99*b0+w*0.05; b1=0.96*b1+w*0.12; b2=0.85*b2+w*0.25; d[i]=(b0+b1+b2+w*0.2)*0.4; }
+    });
+    return { white, pink, gravel: pink, rain: white };
+  };
+  void tmp;
+
+  for (const name of SFX_NAMES) {
+    const off = new OfflineAudioContext(1, Math.round(0.75 * SR), SR);
+    const noises = makeNoises(off);
+    const comp = off.createDynamicsCompressor();
+    comp.threshold.value = -1.5; comp.ratio.value = 20; comp.attack.value = 0.001;
+    comp.connect(off.destination);
+    const dur = triggerOneShot(off, noises, name, comp, { vol: 0.9, pitch: 1 });
+    const buf = await off.startRendering();
+    const raw = buf.getChannelData(0);
+    const activeN = Math.min(raw.length, Math.max(1024, Math.round(dur * SR)));
+    const st = analyzeSignal(raw.subarray(0, activeN), SR);
+    const cat = name.startsWith('ui_') || name === 'cash' || name === 'unlock' || name === 'camera' ? 'UI'
+      : ['countdown','go','lap','checkpoint','win','lose','radar_flash','drift_bank'].includes(name) ? 'Corrida'
+      : ['siren_whoop','radio_open','radio_close','busted','evaded'].includes(name) ? 'Polícia'
+      : 'Veículo';
+    results.push({ name, cat, ...st });
+  }
+  return results;
+}
+
+// 4. Simula corrida de 60 s (3600 quadros) com dados falsos de veículos para medir CPU e vozes
+function runRaceSim60s() {
+  const ctx = new AudioContext();
+  const audio = new AudioEngine({ volMaster: 0.85, volMusic: 0.7, volSfx: 0.85, volEngine: 0.85 });
+  audio.unlock(ctx);
+  // Pré-aquece o carro do jogador (como ocorre no carregamento da corrida)
+  audio.playerEngine.setCar('ryu');
+
+  const player = {
+    id: 1, carId: 'ryu', isPlayer: true, pos: [0, 0, 0], vel: [0, 0, -45], speed: 45,
+    rpm: 4200, gear: 3, boost: 0.7, nitroActive: false, onGround: true, surface: 0, edge: -1,
+    rumble: 0.1, scraping: 0, drifting: false, wheelSpin: 0.1, engineLoad: 0.8, limiterCut: false,
+    controls: { throttle: 0.9, brake: 0 },
+    wheels: [{ slip: 0.05 }, { slip: 0.05 }, { slip: 0.25 }, { slip: 0.25 }],
+    events: [],
+  };
+  const npcs = [];
+  const npcCars = ['bandeirante', 'kaminari', 'fulmine', 'adler', 't_sedan', 't_bus', 't_truck', 'pm_sedan', 'pm_coupe'];
+  for (let i = 0; i < 14; i++) {
+    const isPol = i >= 11;
+    npcs.push({
+      id: i + 2, carId: npcCars[i % npcCars.length], kind: isPol ? 'police' : i < 5 ? 'racer' : 'traffic',
+      isPlayer: false, pos: [(i - 7) * 14, 0, -25 - i * 16], vel: [0, 0, -38],
+      rpm: 3000 + i * 250, siren: isPol, events: [],
+    });
+  }
+  const vehicles = [player, ...npcs];
+  const police = { state: 'perseguicao', heat: 4.2, units: npcs.slice(11) };
+  const camera = { pos: [0, 2.5, 6], target: [0, 1, -20] };
+  const env = { wet: 0.5, rain: 0.6, night: 1 };
+
+  const frames = 3600; // 60 s @ 60 Hz
+  const dt = 1 / 60;
+  let totalMs = 0, maxMs = 0, maxVoices = 0;
+  for (let f = 0; f < frames; f++) {
+    const t = f * dt;
+    player.pos[2] -= player.speed * dt;
+    camera.pos[2] = player.pos[2] + 6;
+    camera.target[2] = player.pos[2] - 20;
+    player.rpm = 2200 + ((f * 28) % 5200);
+    player.drifting = (f % 300) > 220;
+    player.nitroActive = (f % 600) > 520;
+    player.limiterCut = player.rpm > 7200;
+    player.events.length = 0;
+    if (f % 240 === 120) player.events.push({ type: 'shift', up: true });
+    if (f % 360 === 180) player.events.push({ type: 'backfire' });
+    if (f % 480 === 240) player.events.push({ type: 'blowoff', boost: 0.85 });
+    if (f % 900 === 450) player.events.push({ type: 'hit', impulse: 7.5, kind: 'metal' });
+    for (let i = 0; i < npcs.length; i++) {
+      npcs[i].pos[2] = player.pos[2] - 10 + Math.sin(t + i) * 75;
+    }
+
+    const t0 = performance.now();
+    audio.update(dt, { camera, player, vehicles, police, env, session: null, paused: false });
+    const ms = performance.now() - t0;
+    totalMs += ms;
+    if (ms > maxMs) maxMs = ms;
+    const st = audio.stats;
+    if (st.voices > maxVoices) maxVoices = st.voices;
+  }
+  audio.dispose();
+  return { avgMs: totalMs / frames, maxMs, maxVoices, frames };
+}
+
+// ---------- Execução principal ----------
+async function main() {
+  // Popula seletores interativos
+  const carSel = document.getElementById('carSel');
+  for (const c of PLAYER_CARS) {
+    const o = document.createElement('option');
+    o.value = c.id; o.textContent = `${c.fullName} (${c.engine.layout}${c.engine.cyl})`;
+    carSel.appendChild(o);
+  }
+  const sfxSel = document.getElementById('sfxSel');
+  for (const n of SFX_NAMES) {
+    const o = document.createElement('option'); o.value = n; o.textContent = n; sfxSel.appendChild(o);
+  }
+
+  let liveAudio = null;
+  document.getElementById('btnPlayCar').onclick = () => {
+    if (!liveAudio) { liveAudio = new AudioEngine(); liveAudio.unlock(); }
+    const carId = carSel.value;
+    const v = { id: 99, carId, rpm: 1500, boost: 0.6, controls: { throttle: 0.9 }, engineLoad: 0.9, wheels: [], events: [] };
+    const start = performance.now();
+    const tick = () => {
+      const el = (performance.now() - start) / 1000;
+      if (el > 3.0) { liveAudio.update(0.016, { paused: true }); return; }
+      v.rpm = 1200 + (el / 3.0) * 6500;
+      liveAudio.update(0.016, { camera: { pos: [0, 2, 5], target: [0, 1, -10] }, player: v, vehicles: [v], paused: false });
+      requestAnimationFrame(tick);
+    };
+    tick();
+  };
+  document.getElementById('btnPlaySfx').onclick = () => {
+    if (!liveAudio) { liveAudio = new AudioEngine(); liveAudio.unlock(); }
+    liveAudio.play(sfxSel.value, { vol: 0.9 });
+  };
+
+  // 1. Analisa todos os 16 carros (4000 RPM carga + tempo de preparo completo de 8 buffers)
+  const carRows = [];
+  let maxPrepMs = 0, maxCarPeakDb = -100, maxCarDc = 0, maxSplice = 0, totalNans = 0;
+  for (const c of PLAYER_CARS) {
+    const prof = buildEngineProfile(c.id);
+    const t0 = performance.now();
+    for (let b = 0; b < prof.bands.length; b++) {
+      synthesizeEngineLoop(prof, prof.bands[b], true, SR);
+      synthesizeEngineLoop(prof, prof.bands[b], false, SR);
+    }
+    const prepMs = performance.now() - t0;
+    if (prepMs > maxPrepMs) maxPrepMs = prepMs;
+
+    const testBuf = synthesizeEngineLoop(prof, 4000, true, SR);
+    const st = analyzeSignal(testBuf, SR);
+    const fFire = (4000 / 120) * prof.cyl;
+    const eFire = energyAtFreq(st, fFire);
+    const eHalf = energyAtFreq(st, fFire * 0.5);
+    const e2x = energyAtFreq(st, fFire * 2.0);
+    if (st.peakDb > maxCarPeakDb) maxCarPeakDb = st.peakDb;
+    if (st.dc > maxCarDc) maxCarDc = st.dc;
+    if (st.splice > maxSplice) maxSplice = st.splice;
+    totalNans += st.nans;
+
+    carRows.push({
+      id: c.id, name: c.fullName, layout: `${prof.layout}${prof.cyl}`,
+      fFire, peakFreq: st.peakFreq, centroid: st.centroid,
+      peakDb: st.peakDb, rmsDb: st.rmsDb, dc: st.dc, splice: st.splice,
+      prepMs, eFire, eHalf, e2x, nans: st.nans,
+    });
+  }
+
+  // 2. Varredura 1000 -> 8000 RPM
+  const sweep = await renderSweep('ryu');
+  const sweepSt = analyzeSignal(sweep, SR);
+  totalNans += sweepSt.nans;
+  drawSpectrogram(document.getElementById('specSweep'), sweep, SR);
+  drawWaveform(document.getElementById('waveSweep'), sweep);
+  drawCarsChart(document.getElementById('carsChart'), carRows);
+
+  // 3. Todos os 34 SFX
+  const sfxRows = await testAllSfx();
+  for (const r of sfxRows) totalNans += r.nans;
+
+  // 4. Túnel IR
+  const offIr = new OfflineAudioContext(2, SR, SR);
+  const ir = buildTunnelIR(offIr);
+  const irSt = analyzeSignal(ir.getChannelData(0), SR);
+  totalNans += irSt.nans;
+
+  // 5. Simulação de corrida 60 s
+  const sim = runRaceSim60s();
+
+  // Monta tabela por categoria
+  const cats = [
+    { name: 'Motores (16)', items: carRows },
+    { name: 'SFX — UI', items: sfxRows.filter(r => r.cat === 'UI') },
+    { name: 'SFX — Corrida', items: sfxRows.filter(r => r.cat === 'Corrida') },
+    { name: 'SFX — Veículo', items: sfxRows.filter(r => r.cat === 'Veículo') },
+    { name: 'SFX — Polícia', items: sfxRows.filter(r => r.cat === 'Polícia') },
+    { name: 'IR Túnel', items: [irSt] },
+  ];
+  const catBody = document.querySelector('#catTable tbody');
+  const catSummary = [];
+  for (const cat of cats) {
+    const avgRms = cat.items.reduce((a, b) => a + b.rmsDb, 0) / cat.items.length;
+    const maxPeak = Math.max(...cat.items.map(b => b.peakDb));
+    const maxDc = Math.max(...cat.items.map(b => b.dc));
+    const silent = cat.items.filter(b => b.rmsDb < -55).length;
+    const ok = maxPeak < -1.0 && maxDc < 0.005 && silent === 0;
+    catSummary.push({ name: cat.name, count: cat.items.length, avgRms, maxPeak, maxDc, silent, ok });
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${cat.name}</td><td>${cat.items.length}</td><td>${avgRms.toFixed(1)}</td><td>${maxPeak.toFixed(2)}</td><td>${maxDc.toFixed(5)}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? 'OK' : 'VERIFICAR'}</td>`;
+    catBody.appendChild(tr);
+  }
+
+  // Monta tabela dos 16 motores
+  const carBody = document.querySelector('#carTable tbody');
+  for (const r of carRows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.id}</td><td>${r.layout}</td><td>${r.fFire.toFixed(0)}</td><td>${r.centroid.toFixed(0)}</td><td>${r.peakDb.toFixed(1)}</td><td>${r.splice.toFixed(4)}</td><td>${r.prepMs.toFixed(1)}</td>`;
+    carBody.appendChild(tr);
+  }
+
+  // KPIs
+  const uniqueCentroids = new Set(carRows.map(r => Math.round(r.centroid / 15))).size;
+  const kpis = [
+    { l: 'CPU Corrida 60s', v: `${sim.avgMs.toFixed(3)} ms`, cls: sim.avgMs <= 0.4 ? 'ok' : 'bad' },
+    { l: 'Pico Vozes (<=40)', v: `${sim.maxVoices}`, cls: sim.maxVoices <= 40 ? 'ok' : 'bad' },
+    { l: 'Prep Max/Carro', v: `${maxPrepMs.toFixed(1)} ms`, cls: maxPrepMs <= 400 ? 'ok' : 'bad' },
+    { l: 'Pico Global dBFS', v: `${Math.max(maxCarPeakDb, ...sfxRows.map(s => s.peakDb)).toFixed(2)} dB`, cls: Math.max(maxCarPeakDb, ...sfxRows.map(s => s.peakDb)) < -1 ? 'ok' : 'bad' },
+    { l: 'NaNs / Max Emenda', v: `${totalNans} / ${maxSplice.toFixed(4)}`, cls: totalNans === 0 && maxSplice < 0.05 ? 'ok' : 'bad' },
+  ];
+  const kpiRoot = document.getElementById('kpis');
+  for (const k of kpis) {
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.innerHTML = `<div class="l">${k.l}</div><div class="v ${k.cls}">${k.v}</div>`;
+    kpiRoot.appendChild(d);
+  }
+
+  document.getElementById('status').textContent = `Pronto — 16 motores, 34 SFX, varredura 1000→8000 RPM e simulação 60s verificados (timbres distintos: ${uniqueCentroids}/16 faixas).`;
+
+  window.__audioReport = {
+    sim, maxPrepMs, maxCarPeakDb, maxCarDc, maxSplice, totalNans, uniqueCentroids,
+    sweep: { peakDb: sweepSt.peakDb, rmsDb: sweepSt.rmsDb, dc: sweepSt.dc, nans: sweepSt.nans },
+    cats: catSummary,
+    cars: carRows.map(r => ({
+      id: r.id, layout: r.layout, fFire: +r.fFire.toFixed(1), centroid: +r.centroid.toFixed(1),
+      peakDb: +r.peakDb.toFixed(2), rmsDb: +r.rmsDb.toFixed(2), splice: +r.splice.toFixed(5),
+      prepMs: +r.prepMs.toFixed(1), eFire: +r.eFire.toFixed(1), eHalf: +r.eHalf.toFixed(1), e2x: +r.e2x.toFixed(1),
+    })),
+    sfxCount: sfxRows.length,
+    sfxSilent: sfxRows.filter(s => s.rmsDb < -55).map(s => s.name),
+    sfxClip: sfxRows.filter(s => s.peakDb >= -1.0).map(s => ({ name: s.name, peakDb: +s.peakDb.toFixed(2) })),
+  };
+  window.__ready = true;
+}
+
+main().catch(e => {
+  document.getElementById('status').textContent = 'ERRO: ' + e.message;
+  console.error(e);
+  window.__ready = true;
+});
+</script>
+</body>
+</html>

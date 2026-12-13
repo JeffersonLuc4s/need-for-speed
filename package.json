@@ -1,0 +1,13 @@
+{
+  "name": "corte-de-giro",
+  "version": "1.0.0",
+  "description": "Corte de Giro — jogo de corrida de rua em WebGL2 puro, sem dependências.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.mjs 8080",
+    "check": "node tools/check.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
