@@ -115,7 +115,7 @@ const TIPS = [
 ];
 export function carregando(ctx, params) {
   const ev = params.event, t = tach({ size: 220, red: .86, label: 'Carregando', value: '0%' }), label = h('p.cg-l', 'Ligando a ignição'), tip = h('p.cg-dica');
-  let k = Math.floor(Math.random() * TIPS.length), shown = 0, target = 0, tipT = 0;
+  let k = Math.floor(Math.random() * TIPS.length), shown = 0, tipT = 0;
   const nextTip = () => { tip.textContent = TIPS[k++ % TIPS.length]; };
   nextTip();
   const el = h('div.tl.cg',
@@ -125,11 +125,9 @@ export function carregando(ctx, params) {
   return {
     el, title: 'Carregando', backdrop: 'nada', hints: [],
     back: () => true, accept: () => true,
-    setProgress(p, l) { target = Math.max(target, Math.max(0, Math.min(1, +p || 0))); if (l) label.textContent = l; if (!ctx.ui.hidden && document.hidden) shown = target; },
-    update(dt) {
-      shown += (target - shown) * Math.min(1, dt * 10); if (target - shown < .002) shown = target;
-      t.set(shown, pct(shown)); tipT += dt; if (tipT > 5.5) { tipT = 0; nextTip(); }
-    },
+    // Desenha na hora: na abertura o laço do jogo (update) ainda nem começou, e sem isto o ponteiro ficava em 0% até o fim.
+    setProgress(p, l) { shown = Math.max(shown, Math.min(1, +p || 0)); if (l) label.textContent = l; t.set(shown, pct(shown)); },
+    update(dt) { tipT += dt; if (tipT > 5.5) { tipT = 0; nextTip(); } },
   };
 }
 
