@@ -23,7 +23,9 @@
 }
 
 .hud-layer.paused { opacity: 0.35; }
-.hud-layer.is-intro .h-corner { opacity: 0; }
+.hud-layer.is-intro .h-corner,
+.hud-layer.is-intro .h-topc,
+.hud-layer.is-over .h-topc { opacity: 0; }
 
 /* ---------- Cantos ancorados ---------- */
 .h-corner {
@@ -153,16 +155,24 @@
 .h-tacho-cv { display: block; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65)); }
 
 /* ---------- Painéis de modo no topo central (centro da tela livre!) ---------- */
-.h-goal,
-.h-drift,
-.h-drag,
-.h-radar,
-.h-pol {
+/* Uma coluna só: painéis simultâneos (meta + drift, bairro + drift) se empilham em vez de se cobrir */
+.h-topc {
   position: absolute;
   top: var(--safe-t);
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--hs));
+  pointer-events: none;
+}
+.h-goal,
+.h-drift,
+.h-drag,
+.h-radar,
+.h-pol {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -184,6 +194,7 @@
 .h-goal-timer.warn { color: var(--ambar, #ffb020); }
 .h-goal-timer.crit { color: var(--rubro, #ff2b2b); animation: hudPulse 0.42s ease-in-out infinite alternate; }
 .h-goal-val {
+  text-transform: uppercase;
   font-size: calc(18 * var(--hs));
   font-style: italic;
   font-weight: 800;
@@ -191,6 +202,7 @@
   background: rgba(7, 8, 11, 0.72);
   border-bottom: 2px solid var(--rubro, #ff2b2b);
 }
+.h-goal-val.ok { color: var(--verde, #58e07a); border-bottom-color: var(--verde, #58e07a); }
 .h-goal-medals { display: flex; gap: calc(6 * var(--hs)); margin-top: calc(3 * var(--hs)); }
 .h-med {
   width: calc(22 * var(--hs));
@@ -391,15 +403,20 @@
   font-style: italic;
   font-weight: 800;
 }
-.h-pol-bty { color: var(--ambar, #ffb020); }
+.h-pol-bty { color: var(--ambar, #ffb020); font-size: calc(19 * var(--hs)); }
+.h-pol-tm { font-size: calc(16 * var(--hs)); }
 .h-pol-goal {
-  font-size: calc(11 * var(--hs));
+  font-size: calc(14 * var(--hs));
+  font-style: italic;
+  font-weight: 800;
   color: var(--osso, #f2ede2);
-  padding: calc(1 * var(--hs)) calc(8 * var(--hs));
+  padding: calc(3 * var(--hs)) calc(12 * var(--hs));
   background: rgba(7, 8, 11, 0.72);
   border-bottom: 2px solid var(--rubro, #ff2b2b);
   white-space: nowrap;
 }
+
+.h-pol-goal.warn { color: var(--ambar, #ffb020); border-bottom-color: var(--ambar, #ffb020); }
 
 .h-radio {
   margin-top: calc(2 * var(--hs));
@@ -446,11 +463,6 @@
 .h-prompt-t { font-size: calc(16 * var(--hs)); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 
 .h-loc {
-  position: absolute;
-  top: var(--safe-t);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -618,6 +630,9 @@
   border-bottom: 3px solid var(--rubro, #ff2b2b);
   text-align: center;
 }
+/* Pontuação da sequência no modo livre: menor que a da prova */
+.hud-layer[data-mode="livre"] .h-drift-tlbl { display: none; }
+.hud-layer[data-mode="livre"] .h-drift-tot { font-size: calc(26 * var(--hs)); }
 .h-end.k-escapou, .h-end.k-chegada { border-color: var(--verde, #58e07a); }
 .h-end-tag {
   font-size: calc(13 * var(--hs));
@@ -748,11 +763,7 @@
 /* Quando toque está ativo, sobe o minimapa e o conta-giros para não colidir com os dedos */
 .hud-layer.is-touch .h-bl { bottom: calc(var(--safe-b) + 94px); }
 .hud-layer.is-touch .h-br { bottom: calc(var(--safe-b) + 148px); right: var(--safe-r); }
-.hud-layer.is-touch .h-goal,
-.hud-layer.is-touch .h-drift,
-.hud-layer.is-touch .h-pol,
-.hud-layer.is-touch .h-radar,
-.hud-layer.is-touch .h-drag { top: calc(var(--safe-t) + 44px); }
+.hud-layer.is-touch .h-topc { top: calc(var(--safe-t) + 44px); }
 
 /* Aviso de retrato (só em tela vertical) */
 .ht-portrait {

@@ -1,5 +1,6 @@
 // Peças de interface: criação de DOM sem innerHTML, botões navegáveis, linhas de opção, barras, conta-giros e seletor de cor.
 import { portrait as drawPortrait } from '../../assets/portraits.js';
+import { icon as drawIcon } from '../../assets/icons.js';
 // Nada toca o DOM no topo do módulo.
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -53,9 +54,9 @@ export const pct = f => Math.round(Math.max(0, Math.min(1, +f || 0)) * 100) + '%
 
 // ---------- foco e controles ----------
 /** Botão navegável. opts: { sub, cls, locked (texto do motivo), tag, data } */
-export function btn(label, onClick, opts = {}) {
+export function btn(label, onClick, opts = {}) { // opts.ico: nome do ícone antes do rótulo
   const b = h('button.bt' + (opts.cls ? '.' + opts.cls.split(' ').join('.') : ''), { attrs: { type: 'button', 'data-f': '', 'aria-disabled': opts.locked ? 'true' : null }, data: opts.data });
-  b.append(h('span.bt-r', label));
+  b.append(h('span.bt-r', opts.ico ? ico(opts.ico) : null, label));
   if (opts.sub) b.append(h('span.bt-s', opts.sub));
   if (opts.tag) b.append(h('span.bt-t', opts.tag));
   b.addEventListener('click', e => { e.stopPropagation(); onClick?.(b, e); });
@@ -215,7 +216,9 @@ export function colorPicker(get, set, swatches = []) {
   paint(); return el;
 }
 
-// ---------- retratos ----------
+// ---------- ícones e retratos ----------
+/** Ícone de assets/icons.js como elemento; a cor é a do texto. */
+export function ico(name, cls = '') { const el = h('span.ic' + (cls ? '.' + cls : ''), { attrs: { 'aria-hidden': 'true' } }); el.innerHTML = drawIcon(name); return el; }
 /** Retrato do personagem `seed` (sempre o mesmo rosto), com expressão. hidden = silhueta de quem ainda não apareceu. */
 export function portrait(seed, color = '#ff2b2b', { mood = '', hidden = false } = {}) {
   const box = document.createElement('div'); box.innerHTML = drawPortrait(seed, hidden ? 'oculto' : mood || 'neutro', { color, className: 'pt' + (hidden ? ' pt-x' : '') });

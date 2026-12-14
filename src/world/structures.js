@@ -98,7 +98,7 @@ export class Structures {
       for (let i = 0; i < n; i++, side = -side) {
         const s = n > 1 ? from + i * st : (from + to) / 2, d = edgePoint(e, s, 0, P); if (e.tunnel[P.i]) continue; const br = e.bridge[P.i], orla = districtAt(P.x, P.z).id === 'orla' && e.cls !== 'hwy' && e.cls !== 'ramp' && e.cls !== 'mount', sides = orla && e.way === 'beira-mar' ? [1, -1] : [side];
         for (const sd of sides) {
-          const t = orla ? 'orla' : type, hh = orla ? 6.2 : h, aa = orla ? 0 : arm, off = e.half + (e.walk ? .55 : br ? .3 : e.cls === 'port' ? 1.3 : 1.25); edgePoint(e, s, sd * off, P); const g = this.world.groundAt(P.x, P.z, P.y + .6), y = br && !e.walk ? P.y + .95 : g.y; if (Math.abs(y - P.y) > 2 || this._clash(P.x, P.z, e, y)) continue;
+          const t = orla ? 'orla' : type, hh = orla ? 6.2 : h, aa = orla ? 0 : arm, off = e.half + (e.walk ? .55 : br ? .3 : e.cls === 'port' ? 1.3 : 1.25); edgePoint(e, s, sd * off, P); const g = this.world.groundAt(P.x, P.z, P.y + .6), y = br && !e.walk ? P.y + .95 : g.y; if (Math.abs(y - P.y) > 2 || this._clash(P.x, P.z, e, y) || this._deckOver(P.x, P.z, y, hh)) continue;
           const ix = P.tz * sd, iz = -P.tx * sd; this._post(t, P.x, y, P.z, yawOf(ix, iz), hh, !br); L.push({ x: P.x + ix * aa, y: y + hh - .1, z: P.z + iz * aa, color: orla ? WARM : color, radius: orla ? 15 : radius, intensity: orla ? .95 : inten });
         }
       }
@@ -106,6 +106,8 @@ export class Structures {
     // autódromo: refletores altos em volta do traçado
     const tr = this.net.edges.find(e => e.cls === 'track'); if (tr) for (let s = 40; s < tr.len; s += 92) { const sd = (s / 92 | 0) & 1 ? 1 : -1, p = edgePoint(tr, s, sd * (tr.half + 8), P), y = this.world.groundAt(P.x, P.z, P.y + 1).y; if (this._roadNear(P.x, P.z, P.y + 2, 4)) continue; const ix = P.tz * sd, iz = -P.tx * sd; this._post('refletor', P.x, y, P.z, yawOf(ix, iz), 15, false); L.push({ x: P.x + ix * 2, y: y + 14.6, z: P.z + iz * 2, color: COLD, radius: 34, intensity: 1.7 }); }
   }
+  /** Tabuleiro passando na altura do poste (ou logo acima dele)? */
+  _deckOver(x, z, y, h) { const S = this.roads.soup; for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (S.find(x + a, z + b, y + h + 2.2) >= 0 && S.hy > y + 2.5) return true; return false; }
   _roadNear(x, z, y, r) { return this._roadBelow(x, z, y, r); }
   // o pé do poste cairia na pista ou calçada de outra via?
   _clash(x, z, e, y) { const S = this.roads.soup, t = S.find(x, z, y + 1); return t >= 0 && S.surf[t] < 8 && S.surf[t] !== 2 || t >= 0 && S.edge[t] !== e.idx && S.surf[t] < 8 && S.surf[t] !== 2; }
@@ -275,7 +277,7 @@ export class Structures {
       const g = SIGN.small('defesa'), m = s * (side + .42), y0 = .35, d = E1 - .05; b.mat(TEX.road_signs, KIND.STD, [255, 255, 255], 40); b.quad(at(m - .38, y0, d), at(m + .38, y0, d), at(m + .38, y0 + .76, d), at(m - .38, y0 + .76, d), s > 0 ? [g[0], g[3], g[2], g[1]] : [g[2], g[3], g[0], g[1]], out); // marcador de obstáculo
     }
     b.mat(TEX.concrete, KIND.STD, [232, 228, 218]); { // aduela saliente em volta do arco
-      const O = prof.slice(1).map(([w, h], k, L) => { const u = L[Math.max(0, k - 1)], v = L[Math.min(L.length - 1, k + 1)], l = Math.hypot(v[0] - u[0], v[1] - u[1]); return k === L.length - 1 ? [0, h + .75] : [w + (v[1] - u[1]) / l * .75, h - (v[0] - u[0]) / l * .75]; }), I = prof.slice(1), f = F - .22; O[0][1] = I[0][1];
+      const O = prof.slice(1).map(([w, h], k, L) => { const u = L[Math.max(0, k - 1)], v = L[Math.min(L.length - 1, k + 1)], l = Math.hypot(v[0] - u[0], v[1] - u[1]); return k === L.length - 1 ? [0, h + .75] : [w + (v[1] - u[1]) / l * .75, h - (v[0] - u[0]) / l * .75]; }), I = prof.slice(1), f = F - .22; I[0] = [I[0][0], -.5]; O[0][1] = -.5;
       for (const s of [-1, 1]) for (let k = 0; k + 1 < I.length; k++) { quad([[I[k][0] * s, I[k][1], f], [O[k][0] * s, O[k][1], f], [O[k + 1][0] * s, O[k + 1][1], f], [I[k + 1][0] * s, I[k + 1][1], f]], out, [[0, k / 2], [.13, k / 2], [.13, k / 2 + .5], [0, k / 2 + .5]]); const nw = O[k][0] - I[k][0], nh = O[k][1] - I[k][1], l = Math.hypot(nw, nh) || 1, n = [rx * s * nw / l, nh / l, rz * s * nw / l]; quad([[O[k][0] * s, O[k][1], F], [O[k][0] * s, O[k][1], f], [O[k + 1][0] * s, O[k + 1][1], f], [O[k + 1][0] * s, O[k + 1][1], F]], n, [[0, 0], [.04, 0], [.04, .5], [0, .5]]); quad([[I[k][0] * s, I[k][1], F], [I[k][0] * s, I[k][1], f], [I[k + 1][0] * s, I[k + 1][1], f], [I[k + 1][0] * s, I[k + 1][1], F]], n.map(v => -v), [[0, 0], [.04, 0], [.04, .5], [0, .5]]); }
     }
     b.mat(TEX.white, KIND.EMISSIVE, [255, 60, 40], 110); { const a = at(0, 9.35, F - .06); b.box(a[0], a[1], a[2], p.w * 2 + 4, .14, .1, yaw, 0, 'nsewtb'); }

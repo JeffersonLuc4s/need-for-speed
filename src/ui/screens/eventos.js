@@ -1,5 +1,6 @@
 // Lista de eventos do capítulo (com miniatura da rota gerada por buildRoute) e tela de resultado pós-prova.
-import { h, btn, tabs, heading, clear, put, medal, money, fmtInt, fmtTime, fmtKm, ticksRule } from '../widgets.js';
+import { h, btn, tabs, heading, clear, put, medal, money, fmtInt, fmtTime, fmtKm, pct, ico, ticksRule } from '../widgets.js';
+import { isSolo, isBusted, reached, goalText, medalSteps, modeOf } from '../hud/fim.js';
 import { statusBar } from './central.js';
 import { chaptersOf, currentChapter, eventsOf, routeOf, routeName, MODE_NAMES, MODE_DESC, ENV_NAMES, STATUS_NAMES, carPerf, oppPerf, carOf, carName } from './dados.js';
 
@@ -61,7 +62,7 @@ export function eventos(ctx, params) {
 
   const listEl = h('div.ev-lista.rolo', { data: { grupo: '' } });
   const detail = h('aside.pn.ev-det');
-  const tb = tabs(unlocked.map(c => ({ t: c.n === 0 ? 'Prólogo' : `Cap. ${c.n}`, sub: c.done ? '✓' : `${c.wins ?? 0}/${c.total ?? 0}` })), chIdx, i => { chIdx = i; renderChapter(); });
+  const tb = tabs(unlocked.map(c => ({ t: unlocked.length > 8 ? (c.n === 0 ? 'Pról.' : String(c.n)) : c.n === 0 ? 'Prólogo' : `Cap. ${c.n}`, sub: c.done ? '✓' : `${c.wins ?? 0}/${c.total ?? 0}` })), chIdx, i => { chIdx = i; renderChapter(); });
 
   function launch(ev) {
     if (!ev) return;
@@ -112,7 +113,7 @@ export function eventos(ctx, params) {
         h('dt', 'Seu carro'), h('dd', myCar ? `${carName(myCar.carId)} (ID ${myPerf})` : '—'),
       ),
       h('div.ev-rbloco', h('span.tt-k', opps.length ? `Rivais (${opps.length})` : 'Formato'), oppList),
-      goBtn,
+      h('div.ev-acao', goBtn),
     );
   }
 
@@ -131,7 +132,7 @@ export function eventos(ctx, params) {
         h('span.ev-flag', ev.boss ? 'CHEFE' : ev.required ? 'OBRIG.' : 'EXTRA'),
         h('span.ev-mid',
           h('b.ev-nom', ev.name),
-          h('small.ev-meta', `${MODE_NAMES[ev.mode] || ev.mode} · ${ENV_NAMES[ev.env] || 'Noite'} · ${money(ev.rewards?.cash || 0)}`)),
+          h('small.ev-meta', ico(ev.mode), ico(ev.env || 'noite'), `${MODE_NAMES[ev.mode] || ev.mode} · ${ENV_NAMES[ev.env] || 'Noite'} · ${money(ev.rewards?.cash || 0)}`)),
         h('span.ev-dir', ev.medal ? medal(ev.medal) : h('em.ev-st', STATUS_NAMES[st] || st)));
       item.addEventListener('foco', () => showDetail(ev));
       item.addEventListener('click', () => {
@@ -161,19 +162,25 @@ export function eventos(ctx, params) {
 export function resultado(ctx, params) {
   const { app, ui } = ctx;
   const res = params.result || {}, gain = params.gain || {}, ev = params.event || app.event || {};
-  const win = !!res.win, busted = res.dnf && res.pursuit?.busted;
+  const win = !!res.win, busted = isBusted(res), solo = isSolo(res, ev), mode = modeOf(res, ev), laps = (res.lapTimes || []).length;
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cashTarget = gain.cash || 0, repTarget = gain.rep || 0, fine = gain.fine || 0;
   let animT = reduced ? 1 : 0;
 
   const cashVal = h('b.rs-num', money(reduced ? cashTarget : 0));
   const repVal = h('b.rs-num', '+' + fmtInt(reduced ? repTarget : 0));
-  const posText = res.pos ? `${res.pos}º` : win ? 'OK' : '—';
-  const posSub = res.total ? `de ${res.total}` : (MODE_NAMES[res.mode || ev.mode] || '');
+  const posText = solo ? ['', 'Bronze', 'Prata', 'Ouro'][win ? res.medal | 0 : 0] : res.pos ? `${res.pos}º` : '—';
+  const posSub = solo ? '' : res.total ? `de ${res.total}` : '';
 
-  const standings = (res.standings || []).length
-    ? h('ol.rs-tab', res.standings.slice(0, 6).map(r =>
-        h('li' + (r.isPlayer ? '.eu' : ''), h('span.rs-p', `${r.pos}º`), h('span.rs-n', r.name), h('span.rs-c', carName(r.carId)), h('span.rs-t', r.time ? fmtTime(r.time) : '—'))))
+  // Prova sem rivais: no lugar da tabela, o que era pedido e o que foi feito
+  const got = solo ? reached(res, ev) : null, steps = solo ? medalSteps(res, ev) : [];
+  const goals = solo ? h('section.pn.rs-dir', h('span.tt-k', 'Meta'), mode === 'fuga' ? h('p.rs-meta', goalText(ev)) : null,
+    h('div.rs-feito' + (win ? '.ok' : ''), h('small', got.label), h('b', got.text)),
+    steps.length ? h('ol.rs-degraus', steps.map(x => { const ok = win && (res.medal | 0) >= x.m; return h('li' + (ok ? '.ok' : ''), medal(x.m), h('span', ['', 'Bronze', 'Prata', 'Ouro'][x.m]), h('b', x.text), h('em', ok ? 'Feito' : '')); })) : null) : null;
+
+  const standings = !solo && (res.standings || []).length
+    ? h('ol.rs-tab', res.standings.slice(0, 8).map(r =>
+        h('li' + (r.isPlayer ? '.eu' : ''), h('span.rs-p', `${r.pos}º`), h('span.rs-n', r.name), h('span.rs-c', carName(r.carId)), h('span.rs-t', mode === 'drift' ? fmtInt(r.score) + ' pts' : mode === 'radar' ? fmtInt(r.score) + ' km/h' : r.dnf ? 'Fora' : r.time ? fmtTime(r.time) : '—'))))
     : null;
 
   const unlocks = (gain.unlocked || []).length
@@ -205,19 +212,24 @@ export function resultado(ctx, params) {
   const repBtn = params.canRestart !== false ? btn('Correr de novo', () => app.restart(), { cls: 'rs-bt' }) : null;
 
   const stats = h('dl.kv.rs-kv',
-    res.time != null ? [h('dt', 'Tempo total'), h('dd', fmtTime(res.time))] : null,
-    res.bestLap != null ? [h('dt', 'Melhor volta'), h('dd', fmtTime(res.bestLap))] : null,
+    res.time > 0 && mode !== 'arrancada' ? [h('dt', solo && !win ? 'Tempo na pista' : 'Tempo total'), h('dd', fmtTime(res.time))] : null,
+    res.bestLap > 0 && (laps > 1 || mode === 'arrancada') ? [h('dt', mode === 'arrancada' ? 'Melhor puxada' : 'Melhor volta'), h('dd', fmtTime(res.bestLap))] : null,
+    res.legs ? [h('dt', 'Pernas'), h('dd', `${res.legs.wins} × ${res.legs.losses}`)] : null,
     res.topSpeed ? [h('dt', 'Velocidade máx.'), h('dd', Math.round(res.topSpeed) + ' km/h')] : null,
-    res.score ? [h('dt', 'Pontuação'), h('dd', fmtInt(res.score) + ' pts')] : null,
-    res.radarSum ? [h('dt', 'Soma dos radares'), h('dd', Math.round(res.radarSum) + ' km/h')] : null,
+    res.dist > 50 && !res.dnf ? [h('dt', 'Distância'), h('dd', fmtKm(res.dist))] : null,
+    res.damage > .005 ? [h('dt', 'Dano no carro'), h('dd', pct(res.damage))] : null,
+    res.bestChain > 0 ? [h('dt', 'Melhor sequência'), h('dd', fmtInt(res.bestChain) + ' pts')] : null,
+    mode === 'fuga' && ev.goal?.type !== 'recompensa' && res.pursuit?.bounty ? [h('dt', 'Recompensa pela sua cabeça'), h('dd', money(res.pursuit.bounty))] : null,
+    !solo && mode === 'drift' && res.score ? [h('dt', 'Pontuação'), h('dd', fmtInt(res.score) + ' pts')] : null,
+    !solo && res.radarSum ? [h('dt', 'Soma dos radares'), h('dd', Math.round(res.radarSum) + ' km/h')] : null,
     fine ? [h('dt', 'Multa'), h('dd', money(-fine))] : null,
   );
 
   const el = h('div.tl.rs-tl' + (win ? '.rs-win' : '.rs-lose'),
     h('div.rs-cab',
       h('div', h('span.tt-k', `${ev.name || 'Prova'} · ${MODE_NAMES[res.mode || ev.mode] || ''}`),
-        h('h1.tt-h', busted ? 'Preso' : win ? 'Vitória' : 'Derrota'), ticksRule(28)),
-      h('div.rs-placar', h('b.rs-pos', posText), h('span.rs-tot', posSub), res.medal ? medal(res.medal, true) : null)),
+        h('h1.tt-h', busted ? 'Preso' : win ? 'Vitória' : res.dnf ? 'Tempo esgotado' : 'Derrota'), ticksRule(28)),
+      h('div.rs-placar' + (solo ? '.rs-solo' : ''), posText ? h('b.rs-pos', posText) : null, posSub ? h('span.rs-tot', posSub) : null, win && res.medal ? medal(res.medal, true) : null)),
     h('div.rs-corpo',
       h('section.pn.rs-esq',
         h('div.rs-ganhos',
@@ -228,7 +240,7 @@ export function resultado(ctx, params) {
         gain.record ? h('p.rs-rec', 'Novo recorde pessoal nesta prova.') : null,
         unlocks,
         prizeBox.childNodes.length ? prizeBox : null),
-      standings ? h('section.pn.rs-dir', h('span.tt-k', 'Classificação'), standings) : null),
+      goals || (standings ? h('section.pn.rs-dir', h('span.tt-k', 'Classificação'), standings) : null)),
     h('div.rs-acoes', { data: { grupo: '' } }, repBtn, contBtn));
 
   return {

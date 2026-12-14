@@ -33,6 +33,8 @@ O progresso fica salvo no navegador, em três vagas. Na tela de vagas dá para e
 
 A pasta `dist/` é um site estático completo: envie o conteúdo dela para qualquer hospedagem. Em HTTPS, o jogo continua abrindo sem internet depois da primeira visita.
 
+Na Vercel, importe o repositório e publique: o `vercel.json` já diz como gerar a `dist/`. Cada push na `main` publica uma versão nova.
+
 ## Desenvolver
 
 Requer Node 22 ou mais novo. Não há nada para instalar.

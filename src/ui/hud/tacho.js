@@ -348,7 +348,7 @@ export class Tachometer {
     // 6. Indicador de dano (só aparece acima de 35%)
     const dmg = clamp(h.damage || 0, 0, 1);
     if (dmg > 0.35) {
-      const dmgBlink = dmg > 0.7 ? (Math.floor(this._time * 8) & 1 ? 1 : 0.45) : 0.92;
+      const dmgBlink = dmg > 0.7 ? (Math.floor(this._time * 8) & 1 ? 1 : 0.7) : 0.92;
       ctx.save();
       ctx.font = `800 ${Math.max(10, R * 0.11)}px "Giro Display", Bahnschrift, sans-serif`;
       ctx.textAlign = 'center';
@@ -356,9 +356,9 @@ export class Tachometer {
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(7, 8, 11, 0.95)';
       const dTxt = `DANO ${Math.round(dmg * 100)}%`;
-      ctx.strokeText(dTxt, cx - R * 0.24, cy + R * 0.50);
+      ctx.strokeText(dTxt, cx - R * 0.14, cy + R * 0.80);
       ctx.fillStyle = dmg > 0.7 ? `rgba(255, 78, 78, ${dmgBlink})` : `rgba(255, 176, 32, ${dmgBlink})`;
-      ctx.fillText(dTxt, cx - R * 0.24, cy + R * 0.50);
+      ctx.fillText(dTxt, cx - R * 0.14, cy + R * 0.80);
       ctx.restore();
     }
 
@@ -421,10 +421,10 @@ export class Tachometer {
     if (h.manual) {
       ctx.save();
       ctx.font = `700 ${Math.max(8, R * 0.095)}px "Giro Display", Bahnschrift, sans-serif`;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffb020';
-      ctx.fillText('MAN', gx + gw * 0.52, gy + gh * 0.25);
+      ctx.fillText('MAN', gx - gw * 0.1, gy - gh * 0.5 - R * 0.075); // acima da marcha: embaixo fica a velocidade de 3 dígitos
       ctx.restore();
     }
 

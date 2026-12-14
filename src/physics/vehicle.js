@@ -96,7 +96,7 @@ export class Vehicle {
 
     // ---- direção ----
     const steer = clamp(c.steer, -1, 1), back = steer * this._rack < 0 || Math.abs(steer) < Math.abs(this._rack), slideR = Math.atan2(v + r * b, Math.max(au, 4));
-    this._rack = approach(this._rack, steer, T.rack * lerp(7.5, 3.4, smoothstep(6, 70, au)) * (back ? 1.8 : 1) * dt);
+    this._rack = approach(this._rack, steer, T.rack * lerp(7.8, 4.5, smoothstep(6, 70, au)) * (back ? 1.8 : 1) * dt);
     const lock = S.steer * DEG, assist = this.assist.steer, dyn = u > 0 ? smoothstep(4, 10, au) : 0, keep = lerp(.6, 1, assist);
     let cmd = this._rack * apF; if (this._rack * slideR > 0) cmd *= 1 + Math.min(2, Math.abs(slideR) / apR) * .6 * (1 - keep) + this._drift * .5;
     const want = clamp(lerp(-this._rack * lock, -cmd + Math.atan(L * r / Math.max(au, 6)) - keep * slideR, dyn), -lock, lock);

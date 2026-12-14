@@ -216,6 +216,10 @@ export class App {
     for (const [id, o] of this.visuals) if (this.time - o.seen > VISUAL_TTL && o.item.vehicle !== p) { o.visual.dispose(); this.visuals.delete(id); }
     this.fx.update(dt, this.fxItems, this.world, env);
     const V = this.view, blur = this.settings.motionBlur ? 1 : 0; V.speed = Math.min(1, p.speedKmh / 330) * blur; V.nitro = p.nitroActive ? blur : 0; V.damage = p.damage;
-    this.renderer.render(cam, dt, V); if (racing && !this.paused) this.hud.update(dt, s.hud());
+    this.renderer.render(cam, dt, V);
+    if (racing && !this.paused) {
+      const h = s.hud(), c = h.map.checkpoint; this.hud.update(dt, h);
+      if (c && !c.line && (s.state === 'correndo' || s.state === 'contagem')) this.world.setCheckpoint(c.x, c.y, c.z, c.yaw, c.half); else this.world.setCheckpoint(null); // na linha de chegada já existe o portal
+    }
   }
 }

@@ -70,7 +70,7 @@ export class Race extends Rules {
   hud(h) {
     const s = this.s, me = s.player, p = me.prog, T = this.track; h.pos = me.pos; h.total = s.racers.length; h.lap = me.lap; h.laps = T.laps; h.lapTime = me.finished ? me.lapTimes[me.lapTimes.length - 1] || 0 : Math.max(0, s.raceT - me.lapStart); h.bestLap = me.best || null; h.lastLap = me.lapTimes.length ? me.lapTimes[me.lapTimes.length - 1] : null;
     h.progress = clamp(p.total / T.dist, 0, 1); const live = s.state === 'correndo'; h.wrongWay = live && p.wrongWay; h.offRoute = live && p.offRoute; if (this.posGoal) this.goal.value = me.pos; if (this.graceT >= 0) this.goal.timeLeft = Math.max(0, this.graceT);
-    const o = T.at(this.nextPoint(), this._q); this.cpOut.x = o.x; this.cpOut.z = o.z; h.map.checkpoint = me.finished ? null : this.cpOut; h.map.route = s.route;
+    const c = this.cpOut, np = this.nextPoint(), o = T.at(np, this._q); c.x = o.x; c.y = o.y; c.z = o.z; c.yaw = Math.atan2(-o.tx, -o.tz); c.half = o.half; c.line = np % T.lapLen < 1 || T.lapLen - np % T.lapLen < 1; h.map.checkpoint = me.finished ? null : this.cpOut; h.map.route = s.route;
     for (let i = 0; i < this.order.length; i++) { const r = this.order[i]; s.standing(r.name, r.pos, this.gap(r), r.isPlayer, r.finished, r.out || r.dnf, r.score); }
   }
   /** Tempo final, ou projeção pelo ritmo para quem ainda corre. */

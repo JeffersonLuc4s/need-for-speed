@@ -153,33 +153,14 @@ export class City {
   }
 
   // ---------- malhas ----------
-  /** Cobre o chão urbano com piso fosco, copiando a malha do terreno 4 cm acima (mesmos triângulos, sem flutuar). */
-  _paving(renderer) {
-    const T = this.world.terrain, C = 400, src = new MeshBuilder(16384, 65536), out = new MeshBuilder(16384, 65536), A = Object.create(T), mark = { tex: TEX.white, m: 1, col: [255, 255, 255] }; let n = 0;
-    A.ground = (x, z) => this.pave(x, z) ? mark : null;
-    for (let cx = WORLD.minX; cx < WORLD.maxX; cx += C) for (let cz = WORLD.minZ; cz < WORLD.maxZ; cz += C) {
-      let any = false; for (let i = 0; i <= 8 && !any; i++) for (let j = 0; j <= 8; j++) if (this.pave(cx + i * 50, cz + j * 50)) { any = true; break; } if (!any) continue;
-      T.mesh.call(A, src.reset(), cx, cz); out.reset(); const ids = new Map();
-      const V = (v, layer) => { const k = v * 256 + layer; let q = ids.get(k); if (q !== undefined) return q; const f = v * 8, b = v * WORLD_STRIDE; out.mat(layer, KIND.TERRAIN, [255, 0, 0]); q = out.vert(src.f[f], src.f[f + 1] + .045, src.f[f + 2], src.i8[b + 12] / 127, src.i8[b + 13] / 127, src.i8[b + 14] / 127, src.f[f] / 6, src.f[f + 2] / 6); ids.set(k, q); return q; };
-      for (let t = 0; t < src.ni; t += 3) { const a = src.idx[t], b = src.idx[t + 1], c = src.idx[t + 2]; if (src.u8[a * WORLD_STRIDE + 29] !== KIND.ROAD) continue; const x = (src.f[a * 8] + src.f[b * 8] + src.f[c * 8]) / 3, z = (src.f[a * 8 + 2] + src.f[b * 8 + 2] + src.f[c * 8 + 2]) / 3, L = this.pave(x, z) || (districtAt(x, z).id === 'orla' && this.beach(x, z) > 0 ? TEX.sand : TEX.sidewalk); out.tri(V(a, L), V(b, L), V(c, L)); }
-      if (!out.empty) { renderer.addStatic(out.build(), { castShadow: false, decal: true, reflect: false, maxDist: 450 }); n += out.ni / 3; }
-    }
-    for (const q of this.pads) n += this._pad(renderer, q); return n;
-  }
   /** Pátio de um ponto do jogo, moldado ao solo real. */
   _pad(renderer, q) {
     const m = new MeshBuilder(128, 512), N = 8, c = Math.cos(q.yaw), s = Math.sin(q.yaw); m.mat(TEX.concrete, KIND.TERRAIN, [255, 0, 0]);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const u = (i / N - .5) * q.w, v = (j / N - .5) * q.d, x = q.x + u * c + v * s, z = q.z - u * s + v * c; m.vert(x, this.world.groundAt(x, z).y + .06, z, 0, 1, 0, u / 6, v / 6); }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; m.tri(a, a + N + 1, a + 1); m.tri(a + 1, a + N + 1, a + N + 2); } renderer.addStatic(m.build(), { castShadow: false, decal: true, reflect: false, maxDist: 350 }); return m.ni / 3;
   }
-  /** Camada do piso fosco em (x,z), ou 0 onde vale o terreno natural. */
-  pave(x, z) {
-    const D = districtAt(x, z).id; if (D === 'orla') { const b = this.beach(x, z), q = this.site.road(x, z); if (b > 0) return seaDist(x, z) > 10 ? 0 : b < 27 ? TEX.sidewalk_wave : TEX.sand; return q < 5 ? TEX.sidewalk : 0; }
-    if (D !== 'centro' && D !== 'neon' && D !== 'porto' || !this.world.terrain.ground(x, z)) return 0; const q = hash2(Math.floor(x / 60), Math.floor(z / 60), 3);
-    if (D === 'porto') return q < .6 ? TEX.concrete_road : TEX.gravel; if (this.site.road(x, z) < 7) return TEX.sidewalk; return D === 'neon' ? (q < .5 ? TEX.cobble : TEX.concrete) : q < .4 ? TEX.sidewalk : q < .75 ? TEX.cobble : TEX.grass;
-  }
   async buildMeshes(renderer, onProgress = () => {}) {
-    this.renderer = renderer; const groups = new Map(), p = new Pen(), st = this.stats = { pave: this._paving(renderer), tris: 0, chunks: 0 }; await rest();
+    this.renderer = renderer; const groups = new Map(), p = new Pen(), st = this.stats = { pads: this.pads.reduce((n, q) => n + this._pad(renderer, q), 0), tris: 0, chunks: 0 }; await rest();
     for (const b of this.buildings) { const k = Math.floor(b.x / CHUNK) * 512 + Math.floor(b.z / CHUNK); let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(b); }
     const tiles = new Map(), big = new Map(), add = (m, o) => { st.tris += m.ni / 3; return renderer.addStatic(m.build(), o); };
     for (const [k, g] of groups) { const q = (Math.floor(k / 512) >> 1) * 512 + ((k % 512 + 512) % 512 >> 1); let B = big.get(q); if (!B) big.set(q, B = []); B.push(g); }

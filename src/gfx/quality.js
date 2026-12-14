@@ -8,10 +8,10 @@ import { PART_VS, PART_FS, GLOW_VS, GLOW_FS, DECAL_VS, DECAL_FS, SKID_VS, SKID_F
 
 // planar/scale: fração da resolução; env: lado do cubemap; dpr: teto do devicePixelRatio; *Dist: alcance (m) das passadas extras.
 export const QUALITY = {
-  baixa: { scale: .8, msaa: 0, shadows: 1, shadowRes: 1024, cascades: 2, lights: 4, planar: 0, env: 0, interior: 0, lampRes: 2048, bloom: 4, rain: 1400, fx: .5, dpr: 1, reflectDist: 0, envDist: 0 },
-  media: { scale: 1, msaa: 0, shadows: 1, shadowRes: 1536, cascades: 3, lights: 6, planar: .34, env: 64, interior: 1, lampRes: 3072, bloom: 5, rain: 3200, fx: .8, dpr: 1.25, reflectDist: 420, envDist: 120 },
-  alta: { scale: 1, msaa: 4, shadows: 2, shadowRes: 2048, cascades: 3, lights: 12, planar: .5, env: 128, interior: 1, lampRes: 4096, bloom: 6, rain: 5500, fx: 1, dpr: 1.5, reflectDist: 800, envDist: 180 },
-  ultra: { scale: 1, msaa: 4, shadows: 2, shadowRes: 3072, cascades: 3, lights: 12, planar: .75, env: 256, interior: 1, lampRes: 4096, bloom: 7, rain: 8000, fx: 1.3, dpr: 2, reflectDist: 1500, envDist: 300 },
+  baixa: { scale: .75, msaa: 0, shadows: 1, shadowRes: 1024, cascades: 1, shadowDist: 130, shadowCut: 0, lights: 4, planar: 0, env: 0, interior: 0, lampRes: 2048, bloom: 3, rain: 1200, fx: .5, dpr: 1, reflectDist: 0, reflectSmall: .08, envDist: 0, envStep: 2, drawDist: 950, small: .012 },
+  media: { scale: .9, msaa: 0, shadows: 1, shadowRes: 1536, cascades: 2, shadowDist: 220, shadowCut: 1, lights: 6, planar: .34, env: 64, interior: 1, lampRes: 3072, bloom: 4, rain: 2800, fx: .8, dpr: 1.25, reflectDist: 260, reflectSmall: .055, envDist: 95, envStep: 2, drawDist: 1650, small: .006 },
+  alta: { scale: 1, msaa: 4, shadows: 2, shadowRes: 2048, cascades: 3, shadowDist: 360, shadowCut: 2, lights: 12, planar: .5, env: 128, interior: 1, lampRes: 4096, bloom: 6, rain: 5500, fx: 1, dpr: 1.5, reflectDist: 520, reflectSmall: .035, envDist: 150, envStep: 1, drawDist: 3500, small: 0 },
+  ultra: { scale: 1, msaa: 4, shadows: 2, shadowRes: 3072, cascades: 3, shadowDist: 520, shadowCut: 3, lights: 12, planar: .75, env: 256, interior: 1, lampRes: 4096, bloom: 7, rain: 8000, fx: 1.3, dpr: 2, reflectDist: 1100, reflectSmall: .02, envDist: 280, envStep: 1, drawDist: 1e9, small: 0 },
 };
 export const CASCADE_RADIUS = [20, 72, 250];
 export const RETRO_W = 640, RETRO_H = 448;

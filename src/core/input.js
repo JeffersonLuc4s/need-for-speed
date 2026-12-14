@@ -63,11 +63,14 @@ export class Input {
   _pollPad() {
     this._padPrev.set(this._pad); const nav = this.target?.navigator, list = nav?.getGamepads ? nav.getGamepads() : null; let p = null;
     if (list) for (const g of list) if (g && g.connected && (!p || g.mapping === 'standard' && p.mapping !== 'standard')) p = g;
-    this.gamepad = p; if (!p) { if (this._padOn) { this._pad.fill(0); this._padVal.fill(0); this._axis = 0; this._padOn = false; } return; }
+    this.gamepad = p; if (!p) { if (this._padOn) { this._pad.fill(0); this._padVal.fill(0); this._axis = 0; this._axisX = this._axisY = 0; this._restX = this._restY = undefined; this._padOn = false; } return; }
     this._padOn = true; let active = false; const n = Math.min(20, p.buttons.length);
     for (let i = 0; i < n; i++) { const b = p.buttons[i], v = b.value || (b.pressed ? 1 : 0); this._padVal[i] = v < .04 ? 0 : v; const on = v > (this._pad[i] ? .3 : .45) ? 1 : 0; if (on && !this._pad[i]) active = true; this._pad[i] = on; }
-    const x = p.axes[0] || 0, y = p.axes[1] || 0, dz = clamp(this.settings.deadzone ?? .12, 0, .4), m = Math.max(0, (Math.abs(x) - dz) / (1 - dz)); this._axis = Math.sign(x) * Math.min(1, .45 * m + .55 * m * m * m) * clamp(this.settings.steerSens ?? 1, .5, 1.5); this._axis = clamp(this._axis, -1, 1); this._axisY = y; this._axisX = x;
-    if (Math.abs(x) > .35 || Math.abs(y) > .5) active = true; if (active) this.device = 'controle';
+    const x = p.axes[0] || 0, y = p.axes[1] || 0, dz = clamp(this.settings.deadzone ?? .12, 0, .4), m = Math.max(0, (Math.abs(x) - dz) / (1 - dz)); this._axis = Math.sign(x) * Math.min(1, .45 * m + .55 * m * m * m) * clamp(this.settings.steerSens ?? 1, .5, 1.5); this._axis = clamp(this._axis, -1, 1);
+    // repouso: segue o eixo bem devagar; analógico torto parado não toma o comando, mas empurrar, mesmo com calma, toma
+    const rx = this._restX ?? x, ry = this._restY ?? y, minA = Math.max(.25, dz + .1); this._restX = rx + (x - rx) * .01; this._restY = ry + (y - ry) * .01;
+    if ((Math.abs(x) > minA && Math.abs(x - rx) > .15) || (Math.abs(y) > .5 && Math.abs(y - ry) > .15)) active = true;
+    this._axisX = x; this._axisY = y; if (active) this.device = 'controle';
     if (this._capture && this._capture.slot === 2) for (let i = 0; i < n; i++) if (this._pad[i] && !this._padPrev[i]) { this._captured(i); this._padPrev[i] = 1; break; }
   }
 
@@ -76,9 +79,9 @@ export class Input {
     this._edges.clear(); for (const k of this._pending) this._edges.add(k); this._pending.clear(); this._pollPad();
     const c = this.controls, t = this.touch, h = a => this._digital(a), v = a => { const b = this.bindings[a][2]; return b == null ? 0 : this._padVal[b]; };
     const key = (h('steerRight') ? 1 : 0) - (h('steerLeft') ? 1 : 0), th = Math.max(h('throttle') ? 1 : 0, v('throttle'), t.throttle), br = Math.max(h('brake') ? 1 : 0, v('brake'), t.brake);
-    // tecla é liga/desliga: sobe depressa, volta mais depressa ainda e cruza o zero sem demora; o carro completa com a velocidade de volante de cada um
-    if (key * this._steerKey < 0) this._steerKey *= .4; this._steerKey = approach(this._steerKey, key, (key ? 10 : 15) * dt);
-    if (key || Math.abs(this._steerKey) > .01) c.steer = this._steerKey; else if (Math.abs(this._axis) > 0) c.steer = damp(c.steer, this._axis, 30, dt); else c.steer = damp(c.steer, t.steer, this._touchOn ? 20 : 30, dt); if (Math.abs(c.steer) < .002) c.steer = 0;
+    // tecla é liga/desliga: sobe depressa (<100ms mesmo a 250 km/h), volta mais depressa ainda e cruza o zero sem demora
+    if (key * this._steerKey < 0) this._steerKey *= .3; this._steerKey = approach(this._steerKey, key, (key ? 18 : 24) * dt);
+    if (key || Math.abs(this._steerKey) > .01) c.steer = this._steerKey; else if (this.device === 'controle' && Math.abs(this._axis) > 0) c.steer = damp(c.steer, this._axis, 30, dt); else c.steer = damp(c.steer, t.steer, this._touchOn ? 20 : 30, dt); if (Math.abs(c.steer) < .002) c.steer = 0;
     c.throttle = approach(c.throttle, th, (th > c.throttle ? 12 : 16) * dt); c.brake = approach(c.brake, br, (br > c.brake ? 9 : 18) * dt);
     c.handbrake = this.held('handbrake') || t.handbrake; c.nitro = this.held('nitro') || t.nitro; c.lookBack = this.held('lookBack') || t.lookBack;
     c.shiftUp = this.held('shiftUp') || this._edge('shiftUp') || t.shiftUp; c.shiftDown = this.held('shiftDown') || this._edge('shiftDown') || t.shiftDown;

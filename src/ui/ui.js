@@ -115,7 +115,7 @@ export class UI {
     el.dispatchEvent(new CustomEvent('foco', { bubbles: true }));
   }
   _reveal(el) {
-    const box = el.closest('.rolo'); if (!box) return;
+    const box = el.closest('.rolo, .of-info, .ev-det, .rs-corpo > .pn'); if (!box) return;
     const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = 8;
     if (r.top < b.top + pad) box.scrollTop -= b.top + pad - r.top; else if (r.bottom > b.bottom - pad) box.scrollTop += r.bottom - b.bottom + pad;
     if (r.left < b.left + pad) box.scrollLeft -= b.left + pad - r.left; else if (r.right > b.right - pad) box.scrollLeft += r.right - b.right + pad;

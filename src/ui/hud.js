@@ -89,7 +89,7 @@ export class Hud {
     this.timeBox = el('div', 'h-times');
     const tMain = el('div', 'h-tm-main');
     this.timeLbl = el('span', 'h-tm-lbl', 'TEMPO');
-    this.timeVal = el('span', 'h-tm-val', '0:00.00');
+    this.timeVal = el('span', 'h-tm-val', '0:00,00');
     tMain.append(this.timeLbl, this.timeVal);
 
     this.bestRow = el('div', 'h-tm-sub');
@@ -217,7 +217,7 @@ export class Hud {
     else if (ev.type === 'drift') this.modes.triggerDriftBank();
     else if (ev.type === 'shift' && ev.quality) this.modes.triggerShiftQuality(ev.quality);
     else if (ev.type === 'radio') this.modes.showRadio(ev.text || ev.message || '');
-    this.overlays.handleEvent(ev);
+    this.overlays.handleEvent(ev, this.app);
   }
 
   /**
@@ -243,13 +243,14 @@ export class Hud {
 
     const hideDriveUi = h.state === 'intro';
     this.layer.classList.toggle('is-intro', hideDriveUi);
+    this.layer.classList.toggle('is-over', h.mode !== 'livre' && (h.state === 'terminado' || h.state === 'pego'));
     this.layer.classList.toggle('is-touch', this.touch._visible);
 
     // 1. Canto superior esquerdo: posição, volta, progresso e classificação
-    const hasPos = h.pos != null && h.total > 0 && h.mode !== 'livre' && h.mode !== 'fuga' && h.mode !== 'contrarrelogio' && h.mode !== 'pedagio';
+    const hasPos = h.pos != null && h.total > 1 && h.mode !== 'livre' && h.mode !== 'fuga' && h.mode !== 'contrarrelogio' && h.mode !== 'pedagio';
     const hasLaps = (h.laps || 0) > 1;
     const hasProg = !hasLaps && h.progress != null && h.mode !== 'livre' && h.mode !== 'fuga' && h.mode !== 'arrancada';
-    const showRace = !hideDriveUi && (hasPos || hasLaps || hasProg || (h.standings && h.standings.length > 0));
+    const showRace = !hideDriveUi && (hasPos || hasLaps || hasProg || (h.standings && h.standings.length > 1));
     this._setShow('raceShow', this.raceBox, showRace);
 
     if (showRace) {
@@ -275,7 +276,7 @@ export class Hud {
 
       // Lista de classificação
       const list = h.standings;
-      const hasList = Array.isArray(list) && list.length > 0 && h.mode !== 'livre' && h.mode !== 'arrancada';
+      const hasList = Array.isArray(list) && list.length > 1 && h.mode !== 'livre' && h.mode !== 'arrancada';
       this._setShow('standShow', this.standingsEl, hasList);
       if (hasList) {
         const count = Math.min(MAX_STANDINGS, list.length);
@@ -287,12 +288,12 @@ export class Hud {
             const pStr = `${it.pos ?? (i + 1)}º`;
             const nStr = it.name || '—';
             let gStr = '';
-            if (it.out) gStr = 'OUT';
+            if (it.out) gStr = 'FORA';
             else if (it.finished) gStr = 'FIM';
             else if (it.pos === 1 || i === 0) gStr = 'LÍDER';
             else if (it.gap != null && Number.isFinite(it.gap)) {
               const sg = it.gap >= 0 ? '+' : '−';
-              gStr = `${sg}${Math.abs(it.gap).toFixed(2)}s`;
+              gStr = `${sg}${Math.abs(it.gap).toFixed(2).replace('.', ',')} s`;
             }
             const cls = `h-st-row${it.isPlayer ? ' me' : ''}${it.out ? ' out' : ''}`;
             if (r.p !== pStr) { r.p = pStr; r.rPos.textContent = pStr; }

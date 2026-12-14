@@ -94,8 +94,12 @@ export class CameraRig {
     }
   }
 
-  // ---------- segurança: chão, paredes ----------
-  _floor(world, v, min) { const c = this._cam, g = world.groundAt(c[0], c[2], Math.max(v.pos[1], Math.min(c[1], v.pos[1] + 3)) + .6, this._g), y = g.y + min; if (c[1] < y) c[1] = y; }
+  // ---------- segurança: chão, teto de túnel e paredes ----------
+  _floor(world, v, min) {
+    const c = this._cam, g = world.groundAt(c[0], c[2], Math.max(v.pos[1], Math.min(c[1], v.pos[1] + 3)) + .6, this._g), y = g.y + min; if (c[1] < y) c[1] = y;
+    const near = world.network?.nearest(c[0], c[2], v.pos[1] + 2, 16);
+    if (near && near.edge.tunnel[near.i]) { const ceil = near.y + 5.2; if (c[1] > ceil) c[1] = Math.max(y, ceil); }
+  }
   /** Puxa a câmera para dentro da parede mais próxima entre ela e o assunto. */
   _clear(world, v, min, x = v.pos[0], y = v.pos[1], z = v.pos[2]) { const c = this._cam, dx = c[0] - x, dz = c[2] - z, d = Math.hypot(dx, dz); if (d > .5) { const h = world.colliders.raycast(x, z, dx / d, dz / d, d + .4, Math.max(y + .5, c[1] - .2)) - .4; if (h < d) { const k = Math.max(.9, h) / d; c[0] = x + dx * k; c[2] = z + dz * k; c[1] += (1 - k) * .6; } } this._floor(world, v, min); }
   _unstick(world, c, y) { this._ux = this._uz = 0; this._cx = c[0]; this._cz = c[2]; this._near ||= it => { let px, pz; if (it.seg) { const dx = it.x1 - it.x0, dz = it.z1 - it.z0, t = clamp01(((this._cx - it.x0) * dx + (this._cz - it.z0) * dz) / (dx * dx + dz * dz || 1)); px = it.x0 + dx * t; pz = it.z0 + dz * t; } else { if (it.r > 1.5) return; px = it.x; pz = it.z; } const ex = this._cx - px, ez = this._cz - pz, R = .34 + (it.seg ? 0 : it.r), d = Math.hypot(ex, ez); if (d < R && d > 1e-3) { this._cx += ex / d * (R - d); this._cz += ez / d * (R - d); } }; world.colliders.query(c[0], c[2], .4, c[1] - .2, c[1] + .2, this._near); c[0] = this._cx; c[2] = this._cz; }

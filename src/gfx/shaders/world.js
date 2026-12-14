@@ -157,11 +157,28 @@ void main(){
     if(ws>.02) cs=lin(textureGrad(uTex,vec3(w/8.,L_SAND),px.xz/8.,py.xz/8.).rgb);
     if(wd>.02) cd=lin(textureGrad(uTex,vec3(w/8.,L_DIRT),px.xz/8.,py.xz/8.).rgb);
     vec4 k=vec4(m.r*(.35+luma(c0)*3.),wr*(.5+luma(cr)*2.),ws*(.6+luma(cs)),wd*(.4+luma(cd)*2.)); k*=k; k/=dot(k,vec4(1.))+1e-4; alb=c0*k.x+cr*k.y+cs*k.z+cd*k.w;
-    alb*=mix(vec3(.62,.72,.6),vec3(1.28,1.16,.9),sat(n1.r*1.5-.25+(n2.g-.5)*.5)); alb*=mix(1.,.62,WET*.8); rough=.95-.25*WET; glow=0.;
+    alb*=mix(vec3(.62,.72,.6),vec3(1.28,1.16,.9),sat(n1.r*1.5-.25+(n2.g-.5)*.5));
+    // Acalma a saturação da grama, especialmente sob postes à noite (evita verde-néon artificial)
+    if(k.x>.05){ float lg=luma(alb); alb=mix(alb,mix(vec3(lg),alb*vec3(.92,.82,.78),.55),k.x*(.28+.48*NIGHT)); }
+    alb*=mix(1.,.62,WET*.8); rough=.95-.25*WET; glow=0.;
   } else if(K==K_WATER){
-    vec2 w=p.xz; float tm=TIME; vec4 a=textureGrad(uNoise,w/37.+tm*vec2(.011,.006),px.xz/37.,py.xz/37.), b=textureGrad(uNoise,w.yx/17.-tm*vec2(.017,.013),px.zx/17.,py.zx/17.), c=textureGrad(uNoise,w/5.3+tm*vec2(-.05,.04),px.xz/5.3,py.xz/5.3);
-    float fl=1./(1.+dist*.004); N=normalize(vec3((a.r-.5)*.5+(b.g-.5)*.4+(c.r-.5)*.35*fl,3.2+dist*.004,(a.g-.5)*.5+(b.r-.5)*.4+(c.g-.5)*.35*fl)); float F=.02+.98*pow(1.-sat(dot(N,V)),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
-    refl=skyGrad(R); reflK=F; alb=mix(vec3(.008,.03,.04),vec3(.02,.06,.065),a.r); float foam=smoothstep(.74,.86,c.b*.5+b.a*.2+a.r*.45); alb=mix(alb,vec3(.6),foam*.25*glow); glow=0.; rough=.12+.1*(1.-fl);
+    // Quatro escalas e direções rotacionadas + leve warp para eliminar listras/repetição vistas do alto
+    vec2 w=p.xz; float tm=TIME;
+    mat2 r1=mat2(.9205,-.3907,.3907,.9205), r2=mat2(.4848,.8746,-.8746,.4848), r3=mat2(-.6428,.7660,-.7660,-.6428);
+    vec2 w0=w/211.+tm*vec2(.0035,-.0022), w1=(r1*w)/83.+tm*vec2(-.007,.005);
+    vec4 s0=textureGrad(uNoise,w0,px.xz/211.,py.xz/211.);
+    vec2 wp=(s0.rg-.5)*14.;
+    vec4 s1=textureGrad(uNoise,w1+wp/83.,(r1*px.xz)/83.,(r1*py.xz)/83.);
+    vec4 s2=textureGrad(uNoise,(r2*(w+wp*.6))/29.+tm*vec2(.015,.011),(r2*px.xz)/29.,(r2*py.xz)/29.);
+    vec4 s3=textureGrad(uNoise,(r3*w)/8.7+tm*vec2(-.038,.029),(r3*px.xz)/8.7,(r3*py.xz)/8.7);
+    float f3=smoothstep(220.,25.,dist), f2=smoothstep(700.,90.,dist), f1=smoothstep(1800.,180.,dist), f0=smoothstep(3200.,350.,dist);
+    vec2 sl=(s0.rg-.5)*.22*f0+(s1.bg-.5)*.26*f1+(s2.rg-.5)*.30*f2+(s3.rg-.5)*.28*f3;
+    N=normalize(vec3(sl.x,2.6+dist*.0038,sl.y));
+    float F=.02+.98*pow(1.-sat(dot(N,V)),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
+    refl=skyGrad(R); reflK=F;
+    alb=mix(vec3(.007,.026,.038),vec3(.018,.052,.06),s0.r*.55+s1.g*.45);
+    float foam=smoothstep(.76,.88,s3.b*.45+s2.a*.3+s1.r*.35)*f2;
+    alb=mix(alb,vec3(.58),foam*.22*glow); glow=0.; rough=.14+.22*(1.-f1);
   } else { // METAL: metal polido e vidro escuro
     vec3 R=reflect(-V,N); float F=mix(luma(alb)*.9+.1,1.,pow(1.-sat(dot(N,V)),5.)); refl=env(R,mix(.5,.08,t.a))*mix(vec3(1.),alb*1.6+.1,.6); reflK=sat(F*.75); rough=mix(.5,.2,t.a); alb*=.5; f0=.3;
   }
@@ -172,7 +189,7 @@ void main(){
 #endif
   float nl=dot(N,uSun.xyz); if(K==K_FOLIAGE) nl=max(nl*.7+.3,-nl*.45+.1); nl=sat(nl);
   vec3 amb=mix(uAmbG.rgb,uAmbS.rgb,N.y*.5+.5)*ao, sun=uSunC.rgb*(nl*sh);
-  vec3 lp=K==K_WATER?vec3(0.):lampAt(p+vec3(Ng.x,0.,Ng.z)*2.2)*mix(ground||K==K_TERRAIN?1.:.62,1.,max(N.y,0.))*mix(.35,1.,ao);
+  vec3 lp=K==K_WATER?vec3(0.):lampAt(p+vec3(Ng.x,0.,Ng.z)*2.2)*mix(ground?1.:K==K_TERRAIN?.62:.62,K==K_TERRAIN?.66:1.,max(N.y,0.))*mix(.35,1.,ao);
   vec3 c=alb*(amb+sun+lp); if(K==K_FOLIAGE) c+=alb*vec3(.9,1.1,.4)*uSunC.rgb*sh*pow(sat(dot(-V,uSun.xyz)),4.)*.5;
   c=c*(1.-reflK)+refl*reflK+emi+lin(vC.rgb)*lin(t.rgb)*glow*4.*NIGHT;
 #ifdef FULL

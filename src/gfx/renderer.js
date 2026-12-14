@@ -42,10 +42,10 @@ export class Renderer {
     this.stats = { draws: 0, tris: 0, ms: 0, gpuMs: 0, allDraws: 0, allTris: 0, width: 0, height: 0, scale: 1 };
     /** Chamado com 'contextlost' e 'contextrestored'. Depois de perdido, render() não faz nada; recarregue a página ao restaurar. */
     this.onContextLost = null; this.lost = false;
-    this._onLost = e => { e.preventDefault(); this.lost = true; this.onContextLost?.('contextlost'); }; this._onRestored = () => this.onContextLost?.('contextrestored');
+    this._onLost = e => { e.preventDefault(); this.lost = true; this.query = null; this.onContextLost?.('contextlost'); }; this._onRestored = () => this.onContextLost?.('contextrestored');
     canvas.addEventListener('webglcontextlost', this._onLost); canvas.addEventListener('webglcontextrestored', this._onRestored);
     this._caps();
-    this.statics = []; this.dirty = true; this.queue = []; this.qn = 0; this.sorted = []; this.lights = []; this.time = 0; this.frame = 0; this.dyn = 1; this.dynT = 0; this.load = 14; this.bolt = 0; this.boltT = 9; this.nO = this.nC = 0;
+    this.statics = []; this.dirty = true; this.queue = []; this.qn = 0; this.sorted = []; this.lights = []; this.time = 0; this.frame = 0; this.dyn = 1; this.dynT = 0; this.upCool = 5; this.load = 12; this.bolt = 0; this.boltT = 9; this.nO = this.nC = 0;
     this.vp = m4(); this.proj = m4(); this.planes = new Float32Array(24); this.eye = new Float32Array(3); this.fwd = new Float32Array(3); this.lastEye = new Float32Array(3); this.rainV = new Float32Array(3);
     this.prog = new Programs(gl); this.ubo = new FrameBlocks(gl); this.road = new RoadPlane(); this.emptyVAO = gl.createVertexArray(); this.decals = new Decals(gl); this.glows = new InstancePool(gl, 240, 3); this.fx = new Fx(this);
     this.blankT = makeTexture(gl, gl.TEXTURE_2D, 1, 1, gl.RGBA8); this.lampField = new LampField(gl, this.prog, this.fmt); this.lamps = []; this.shadows = new Shadows(this); this.cube = new EnvCube(this); this.post = new Post(this); this.mirror = new Mirror(this, m4);
@@ -85,6 +85,7 @@ export class Renderer {
   }
   /** layers: (Uint8Array RGBA | HTMLCanvasElement | null)[] na ordem de TEX_LIST, todas size×size. null mantém a cor-base. */
   setWorldTextures(layers, size = TEX_SIZE) {
+    if (this.lost) return;
     const gl = this.gl, A = gl.TEXTURE_2D_ARRAY; if (this.texArray) gl.deleteTexture(this.texArray); this.texArray = makeTexture(gl, A, size, size, gl.RGBA8, { depth: TEX_LIST.length, levels: Math.log2(size) + 1 | 0, min: gl.LINEAR_MIPMAP_LINEAR, wrap: gl.REPEAT });
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); const flat = new Uint8Array(size * size * 4);
     for (let i = 0; i < TEX_LIST.length; i++) {
@@ -146,18 +147,18 @@ export class Renderer {
     const gl = this.gl, T = gl.TEXTURE_2D, t = gl.createTexture(), w = opts.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; t.mips = opts.mips !== false; this.updateTexture(t, src); gl.texParameteri(T, gl.TEXTURE_WRAP_S, w); gl.texParameteri(T, gl.TEXTURE_WRAP_T, w); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, t.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     if (this.aniso) gl.texParameterf(T, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t;
   }
-  updateTexture(t, src) { const gl = this.gl; this.bind2D(15, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); if (t.mips !== false) gl.generateMipmap(gl.TEXTURE_2D); }
-  deleteTexture(t) { this.gl.deleteTexture(t); }
+  updateTexture(t, src) { if (this.lost) return; const gl = this.gl; this.bind2D(15, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); if (t.mips !== false) gl.generateMipmap(gl.TEXTURE_2D); }
+  deleteTexture(t) { if (!this.lost) this.gl.deleteTexture(t); }
   /** Luminárias fixas [{x,y (da luminária),z,color:[r,g,b],radius,intensity,halo?}] → mapa de luz visto de cima (assado uma vez) + halos. */
-  setLamps(lamps) { this.lamps = lamps; this.lampField.set(lamps, Math.min(this.q.lampRes, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE))); this.cube.left = 6; }
+  setLamps(lamps) { this.lamps = lamps; if (this.lost) return; this.lampField.set(lamps, Math.min(this.q.lampRes, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE))); this.cube.left = 6; }
   // ---------- quadro ----------
   /** key de ENVIRONMENTS ou objeto com os mesmos campos. */
   setEnvironment(e) { const n = typeof e === 'string' ? ENVIRONMENTS[e] || ENVIRONMENTS.noite : e; if (n === this.env) return; this.env = n; const l = Math.hypot(...n.sunDir); this.sun = n.sunDir.map(v => v / l); this.shadows.setSun(this.sun); this.cube.left = 6; }
   setQuality(o) {
-    if (typeof o === 'string') o = { quality: o }; const was = this.opts.quality, lamp = this.q.lampRes; Object.assign(this.opts, o);
-    if (this.opts.quality !== was) { this._setup(); if (this.q.lampRes !== lamp && this.lamps.length) this.setLamps(this.lamps); } this.dyn = 1; this.resize();
+    if (typeof o === 'string') o = { quality: o }; const was = this.opts.quality, lamp = this.q.lampRes; Object.assign(this.opts, o); if (this.lost) return;
+    if (this.opts.quality !== was) { this._setup(); if (this.q.lampRes !== lamp && this.lamps.length) this.setLamps(this.lamps); } this.dyn = 1; this.dynT = 0; this.upCool = 5; this.resize();
   }
-  resize() { const c = this.canvas, s = Math.min(globalThis.devicePixelRatio || 1, this.q.dpr), w = Math.max(1, Math.round(c.clientWidth * s)), h = Math.max(1, Math.round(c.clientHeight * s)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.aspect = w / h; }
+  resize() { if (this.lost) return; const c = this.canvas, s = Math.min(globalThis.devicePixelRatio || 1, this.q.dpr), w = Math.max(1, Math.round(c.clientWidth * s)), h = Math.max(1, Math.round(c.clientHeight * s)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.aspect = w / h; }
   /**
    * Enfileira uma malha dinâmica neste quadro. mat = { color:[r,g,b] linear, metallic:0, roughness:.5, clearcoat:0, flake:0, pearl:null|[r,g,b], matte:0, glass:false, reflect:0,
    *   emissive:[0,0,0], opacity:1, map:null (RGBA sobre a pintura), doubleSided:false, additive:false }. opts: { castShadow:true, reflect:true, envmap:false }
@@ -179,7 +180,7 @@ export class Renderer {
 
   /** Desenha o quadro. view: { speed 0..1 (borrão radial), nitro 0..1, damage 0..1, fade 0..1 (preto), focus:null | [x,y,z] do carro, time, ground:{y,n}, flash } */
   render(camera, dt, view = {}) {
-    if (this.lost) { this._endFrame(); return; }
+    if (this.lost || this.gl.isContextLost()) { this.lost = true; this._endFrame(); return; }
     const gl = this.gl, t0 = performance.now(), E = this.env, st = this.stats, q = this.q, U = this.ubo, f = U.f, retro = this.opts.retro, k = this.opts.scale * q.scale * this.dyn;
     const w = retro ? RETRO_W : Math.max(16, Math.round(this.canvas.width * k)), h = retro ? RETRO_H : Math.max(16, Math.round(this.canvas.height * k)); this.post.resize(w, h); st.width = w; st.height = h; st.scale = k;
     this.time = (this.time + dt) % 7200; this.frame++; st.allDraws = st.allTris = 0; camera.update(this.aspect); if (this.dirty) this._rebuild(); this._timerBegin();
@@ -200,7 +201,7 @@ export class Renderer {
   _endFrame() { for (let i = 0; i < this.qn; i++) this.queue[i].mat = this.queue[i].mesh = null; this.sorted.length = 0; this.qn = 0; this.lights.length = 0; this.decals.reset(); this.glows.n = 0; }
   _scene(camera, dt) {
     const gl = this.gl, H = this.post.hdr, st = this.stats, d0 = st.allDraws, t0 = st.allTris, S = this.fx.skids, D = this.decals; this.ubo.bind('main'); (this.post.ms || H).bind(); this.clear();
-    this.drawQueue('model', this.planes, 0, false); this.collect(this.planes, this.eye, 1e9, 0, 0); this.drawStatics('world', 'worldcut'); this.drawSky('sky', camera.invView, false);
+    this.drawQueue('model', this.planes, 0, false); this.collect(this.planes, this.eye, this.q.drawDist || 1e9, 0, this.q.small || 0); this.drawStatics('world', 'worldcut'); this.drawSky('sky', camera.invView, false);
     gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (S.used) { this.prog.use('skid'); gl.bindVertexArray(S.vao); gl.drawElements(gl.TRIANGLES, S.used * 6, gl.UNSIGNED_SHORT, 0); st.allDraws++; }
     if (D.n) { this.prog.use('decal'); this._quads(D.vao, D.n); } if (D.lights.n) { this.prog.use('decal'); gl.blendFunc(gl.DST_COLOR, gl.ONE); this._quads(D.lights.vao, D.lights.n); }
@@ -285,10 +286,17 @@ export class Renderer {
     const gl = this.gl, T = this.timer; if (!T) return; if (this.query) { gl.endQuery(T.TIME_ELAPSED_EXT); this.query.busy = true; this.query = null; } const bad = gl.getParameter(T.GPU_DISJOINT_EXT);
     for (const q of this.queries) if (q.busy && gl.getQueryParameter(q.q, gl.QUERY_RESULT_AVAILABLE)) { q.busy = false; if (!bad) this.stats.gpuMs += (gl.getQueryParameter(q.q, gl.QUERY_RESULT) / 1e6 - this.stats.gpuMs) * .2; }
   }
-  /** Resolução dinâmica em degraus, só com folga ou aperto sustentados. */
+  /** Resolução dinâmica em degraus, com histerese e espera crescente para não oscilar. */
   _autoScale(dt) {
-    if (!this.opts.autoScale || this.opts.retro) return; this.load += ((this.timer && this.stats.gpuMs > .5 ? this.stats.gpuMs : dt * 1000) - this.load) * .05; if ((this.dynT += dt) < 2.5) return;
-    if (this.load > 16.2 && this.dyn > .56) { this.dyn = Math.max(.55, this.dyn - .12); this.dynT = 0; } else if (this.load < 10.5 && this.dyn < 1 && this.timer) { this.dyn = Math.min(1, this.dyn + .12); this.dynT = 0; }
+    if (!this.opts.autoScale || this.opts.retro || !(dt > 0) || dt > .1) return;
+    const hasGpu = !!(this.timer && this.stats.gpuMs > .5), sample = hasGpu ? this.stats.gpuMs : dt * 1000;
+    const a = 1 - Math.exp(-dt * 2.5); this.load += (sample - this.load) * a; this.dynT += dt;
+    const hi = hasGpu ? 16.6 : 19.5, lo = hasGpu ? 11.2 : 16.9;
+    if (this.load > hi && this.dynT >= 2.0 && this.dyn > .56) {
+      this.dyn = Math.max(.55, +(this.dyn - .1).toFixed(2)); this.dynT = 0; this.upCool = Math.min(12, this.upCool * 1.4);
+    } else if (this.load < lo && (!hasGpu ? this.stats.ms < 6.5 : true) && this.dynT >= this.upCool && this.dyn < 1) {
+      this.dyn = Math.min(1, +(this.dyn + .1).toFixed(2)); this.dynT = 0;
+    }
   }
   /** Libera tudo que o renderizador criou, inclusive as malhas estáticas (as de createMesh/createTexture são de quem as criou). */
   dispose() {

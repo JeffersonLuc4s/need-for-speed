@@ -18,7 +18,8 @@ export class Shadows {
     for (let i = 0; i < 3; i++) {
       const c = this.list[i]; c.draw = false; if (i >= r.q.cascades) continue;
       const R = c.R, k = i ? .72 : .6, x = e[0] + f[0] / fl * R * k, y = e[1] - 1, z = e[2] + f[2] / fl * R * k, moved = Math.hypot(x - c.cx, y - c.cy, z - c.cz);
-      if (i && moved < R * .25 && (r.frame + i) % (i === 1 ? 2 : 5)) continue;
+      const step = i === 1 ? (r.q.cascades <= 2 ? 3 : 2) : 6;
+      if (i && moved < R * .28 && (r.frame + i) % step) continue;
       c.draw = true; c.cx = x; c.cy = y; c.cz = z; const t = c.texel = 2 * R / n, a = 1 / R, m = c.m, q = c.tex;
       const px = Math.round((x * X[0] + z * X[2]) / t) * t, py = Math.round((x * Y[0] + y * Y[1] + z * Y[2]) / t) * t, pz = Math.round(x * S[0] + y * S[1] + z * S[2]), near = pz + R + 420, D = 2 * R + 480;
       for (let j = 0; j < 3; j++) { m[j * 4] = X[j] * a; m[j * 4 + 1] = Y[j] * a; m[j * 4 + 2] = -S[j] / D * zo; m[j * 4 + 3] = 0; } m[12] = -px * a; m[13] = -py * a; m[14] = near / D * zo - (zo - 1); m[15] = 1;
@@ -30,7 +31,8 @@ export class Shadows {
     const r = this.r, gl = r.gl, n = r.q.shadowRes; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.clearDepth(1); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3); gl.disable(gl.BLEND);
     for (let i = 0; i < 3; i++) {
       const c = this.list[i]; if (!c.draw) continue; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[i]); gl.viewport(0, 0, n, n); gl.clear(gl.DEPTH_BUFFER_BIT);
-      r.collect(c.planes, r.eye, c.R * 2 + 420, 2, i === 2 ? .012 : 0); r.drawStatics('wd', 'wdcut', c.m);
+      const cap = Math.min(c.R * 2.2 + 120, r.q.shadowDist || 360), sm = i === 0 ? 0 : i === 1 ? .018 : .032;
+      r.collect(c.planes, r.eye, cap, 2, sm); if (i >= (r.q.shadowCut ?? 2)) r.nC = 0; r.drawStatics('wd', 'wdcut', c.m);
       if (i > 1) continue; const u = r.prog.use('md'); gl.uniformMatrix4fv(u.uLVP, false, c.m); for (let j = 0; j < r.qn; j++) { const q = r.queue[j]; if (q.cast && !q.blend && sphereInFrustum(c.planes, q.x, q.y, q.z, q.r)) r.drawModel(q, u); }
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -47,12 +49,15 @@ export class EnvCube {
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   render(focus) {
-    const r = this.r, gl = r.gl, f = r.ubo.f, n = r.q.env, p = this.pos; if (Math.hypot(focus[0] - p[0], focus[2] - p[2]) > 40) this.left = 6; let count = this.left || (n > 200 ? 2 : 1); this.left = 0; p[0] = focus[0]; p[1] = focus[1] + .9; p[2] = focus[2];
+    const r = this.r, gl = r.gl, f = r.ubo.f, n = r.q.env, p = this.pos; if (Math.hypot(focus[0] - p[0], focus[2] - p[2]) > 40) this.left = 6;
+    if (!this.left && (r.q.envStep || 1) > 1 && r.frame % r.q.envStep) return;
+    let count = this.left || (n > 200 ? 2 : 1); this.left = 0; p[0] = focus[0]; p[1] = focus[1] + .9; p[2] = focus[2];
+    const sm = n <= 64 ? .06 : n <= 128 ? .045 : .03;
     for (; count > 0; count--) {
       const i = this.face = (this.face + 1) % 6, [d, up] = FACES[i], t = this.tgt; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, this.tex, 0); gl.viewport(0, 0, n, n); r.clear();
       for (let k = 0; k < 3; k++) t[k] = p[k] + d[k]; mLookAt(this.view, p, t, up); mMul(this.vp, this.proj, this.view); mInvert(this.inv, this.view); r.frustum(this.planes, this.vp);
       f.set(this.vp, O.vp); f.set(this.view, O.view); r.ubo.put3(O.cam, p, r.time); r.ubo.put4(O.scr, n, n, 1 / n, 1 / n); f[O.tan] = f[O.tan + 1] = 1; r.ubo.send('cube');
-      r.collect(this.planes, p, r.q.envDist, 1, .03); r.drawStatics('worldc', 'worldccut'); r.drawQueue('modelc', this.planes, 2, false); r.drawSky('skyc', this.inv, false); r.drawGlows('glowc', false);
+      r.collect(this.planes, p, r.q.envDist, 1, sm); if (n <= 64) r.nC = 0; r.drawStatics('worldc', 'worldccut'); r.drawQueue('modelc', this.planes, 2, false); r.drawSky('skyc', this.inv, false); r.drawGlows('glowc', false);
     }
     gl.activeTexture(gl.TEXTURE0 + UNIT.uEnv); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.tex); gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
   }

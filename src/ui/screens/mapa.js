@@ -11,10 +11,10 @@ const FILTERS = [
 ];
 
 const KIND_COLOR = {
-  evento: '#ff2b2b', chefe: '#ffb020', garagem: '#58e07a', loja: '#39d5ff', oficina: '#ffb020', posto: '#f2ede2', radar: '#39d5ff', destino: '#58e07a',
+  evento: '#ff2b2b', chefe: '#ff4fa3', garagem: '#58e07a', loja: '#39d5ff', oficina: '#ffb020', posto: '#f2ede2', radar: '#4d7dff', emblema: '#c58bff', destino: '#58e07a',
 };
 const KIND_LABEL = {
-  evento: 'Corrida', chefe: 'Chefe', garagem: 'Garagem', loja: 'Concessionária', oficina: 'Oficina', posto: 'Posto', radar: 'Radar', destino: 'GPS',
+  evento: 'Corrida', chefe: 'Chefe', garagem: 'Garagem', loja: 'Concessionária', oficina: 'Oficina', posto: 'Posto', radar: 'Radar', emblema: 'Emblema', destino: 'GPS',
 };
 
 const POI_KIND = { garage: 'garagem', dealer: 'loja', shop: 'oficina', gas: 'posto' };
@@ -201,15 +201,14 @@ export function mapa(ctx, params) {
     for (let z = -2500; z <= 2000; z += 500) { const [, sy] = toScreen(0, z); c.beginPath(); c.moveTo(0, sy); c.lineTo(w, sy); c.stroke(); }
 
     // Distritos (polígonos leves + rótulos)
-    c.font = '600 11px Bahnschrift, "Arial Narrow", sans-serif'; c.textAlign = 'center';
+    const labels = [];
     for (const d of DISTRICTS) {
       if (!d.poly?.length) continue;
       let sxSum = 0, sySum = 0;
       c.beginPath();
       d.poly.forEach(([px, pz], i) => { const [sx, sy] = toScreen(px, pz); sxSum += sx; sySum += sy; i ? c.lineTo(sx, sy) : c.moveTo(sx, sy); });
       c.closePath(); c.strokeStyle = 'rgba(242,237,226,.06)'; c.lineWidth = 1; c.stroke();
-      c.fillStyle = 'rgba(196,191,179,.32)';
-      c.fillText(d.name.toUpperCase(), sxSum / d.poly.length, sySum / d.poly.length);
+      labels.push([d.name.toUpperCase(), sxSum / d.poly.length, sySum / d.poly.length]);
     }
 
     // Vias da malha real
@@ -245,6 +244,23 @@ export function mapa(ctx, params) {
       c.strokeStyle = '#07080b'; c.lineWidth = 1.6; c.stroke();
     }
 
+    // Nomes dos bairros por cima de vias e marcadores, com contorno para ler sobre qualquer coisa
+    const fs = Math.max(9, Math.min(13, w / 60));
+    c.font = `italic 800 ${fs}px "Giro Display", Bahnschrift, "Arial Narrow", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const put0 = [];
+    for (const [t, lx0, ly0] of labels) {
+      // sai de cima do marcador mais próximo, para cima ou para baixo
+      const half = c.measureText(t).width / 2 + 6; let y = ly0, bs = Infinity;
+      for (const q of [0, -.9, .9, -1.7, 1.7, -2.5, 2.5]) {
+        const k = q * fs;
+        let sc = Math.abs(k) / 30; for (const m of visible) { const [mx, my] = toScreen(m.x, m.z); if (Math.abs(mx - lx0) < half && Math.abs(my - ly0 - k) < fs * .9) sc++; }
+        for (const q of put0) if (Math.abs(q[0] - lx0) < half + q[2] && Math.abs(q[1] - ly0 - k) < fs * 1.2) sc += 9;
+        if (sc < bs) { bs = sc; y = ly0 + k; }
+      }
+      put0.push([lx0, y, half]);
+      c.strokeStyle = 'rgba(7,8,11,.92)'; c.lineWidth = 4; c.strokeText(t, lx0, y); c.fillStyle = 'rgba(242,237,226,.86)'; c.fillText(t, lx0, y);
+    }
+
     // GPS
     if (gpsTarget) {
       const [gx, gy] = toScreen(gpsTarget.x, gpsTarget.z);
@@ -269,7 +285,7 @@ export function mapa(ctx, params) {
     btn('+', () => setZoom(view.zoom * 1.25), { cls: 'pq mp-zb' }),
     btn('Cidade toda', () => { view.cx = 0; view.cz = -150; setZoom(1); }, { cls: 'pq' }),
   );
-  const leg = h('div.mp-leg', [['evento', 'Corrida'], ['chefe', 'Chefe'], ['garagem', 'Garagem'], ['loja', 'Loja'], ['oficina', 'Oficina'], ['posto', 'Posto']].map(([k, t]) =>
+  const leg = h('div.mp-leg', [['evento', 'Corrida'], ['chefe', 'Chefe'], ['garagem', 'Garagem'], ['loja', 'Loja'], ['oficina', 'Oficina'], ['posto', 'Posto'], ['radar', 'Radar'], ['emblema', 'Emblema']].map(([k, t]) =>
     h('span', h('i', { style: { background: KIND_COLOR[k] } }), t)));
 
   const el = h('div.tl.mp-tl',
@@ -288,6 +304,6 @@ export function mapa(ctx, params) {
     hints: [{ a: 'accept', t: 'Selecionar' }, { a: 'tabPrev', t: 'Filtro' }, { a: 'tabNext', t: 'Filtro' }, { a: 'alt1', t: 'Aproximar', fn: () => setZoom(view.zoom * 1.3) }, { a: 'alt2', t: 'Afastar', fn: () => setZoom(view.zoom / 1.3) }, { a: 'back', t: live ? 'Voltar ao carro' : 'Voltar' }],
     tab(d) { filterIdx = (filterIdx + d + FILTERS.length) % FILTERS.length; applyFilter(); return true; },
     back() { if (live) { app.resume?.(); return true; } return false; },
-    update() { if (dirty) draw(); },
+    update() { if (live && app.input?.pressed?.('map')) { app.resume?.(); return; } if (dirty) draw(); },
   };
 }

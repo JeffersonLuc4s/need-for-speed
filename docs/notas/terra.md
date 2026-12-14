@@ -9,3 +9,10 @@
 - `terrainHeight` ignora as pistas: debaixo delas fica ~1 m abaixo do asfalto, e sobre túneis é o topo do morro. Para apoiar objetos e câmera use `groundAt`.
 - `trafficLight`: braços opostos do mesmo cruzamento abrem juntos (o grupo sai da ordem angular dos braços, `world.roads.signalArm(nó, aresta)`).
 - `world.roads.chains`: contorno de cada quadra (pontos de guia `{x,y,z, nx,nz` para fora da pista, `w` largura da calçada`}`), com a pista à direita do percurso. `world.roads.junctions[].pts`: polígono de cada junção. `world.roads.tunnels`: trechos de túnel (já estendidos até as bocas).
+
+## Acréscimos de 13/12
+- `world.setCheckpoint(x, y, z, yaw, half)`: portão luminoso ciano do próximo posto; só visual, um por vez. `world.setCheckpoint(null)` tira, e `clearBarriers` também. Chamada sugerida em modos, quando o posto muda: `const o = track.at(track.checkpoints[r.prog.cp]); world.setCheckpoint(o.x, o.y, o.z, Math.atan2(-o.tx, -o.tz), o.half)`.
+- `setBarriers` continua devolvendo um identificador opaco para `clearBarriers`. Painéis e portais são montados no primeiro `world.update` seguinte e refeitos se `route.startS` ou `route.finishS` mudar.
+- `world.tiles`: ladrilhos de 800 m; além de 640 m da câmera, chão e estruturas viram uma malha simples. Depende de `world.update(dt, time, camera)`.
+- `world.terrain.pave(x, z)`: camada do piso das quadras, do calçadão e da areia (0 = terreno natural), já desenhada em `KIND.TERRAIN`.
+- `groundAt` com `yRef` acima de um túnel devolve o morro; sem `yRef`, a via do túnel continua vencendo.

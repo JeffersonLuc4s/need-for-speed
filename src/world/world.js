@@ -9,6 +9,7 @@ import { Terrain, CHUNK } from './terrain.js';
 import { RoadSurface, SURF, CURB, Blocks, meshSurface, meshSurfaceLow, meshMarks } from './roads.js';
 import { Structures } from './structures.js';
 import { Barriers } from './barriers.js';
+import { TEX } from './texnames.js';
 import { MeshBuilder } from '../core/meshbuilder.js';
 
 /** Propriedades por superfície: grip multiplica aderência, drag é resistência extra (m/s² a 20 m/s), rough sacode a suspensão. */
@@ -41,13 +42,13 @@ export class World {
     const S = this.roads.soup, t = S.find(x, z, yRef + 1.2), T = this.terrain, h = T.height(x, z);
     if (t >= 0) {
       const sf = S.surf[t], y = S.hy; // a pista vence o terreno; no talude de borda vale o que estiver mais alto
-      if (sf < 8 && h < y + 6 || h <= y || h > yRef + 1.2 || T.isHole(x, z)) { // terreno muito acima = morro sobre túnel
+      if (sf < 8 && (h < y + 6 || yRef > 1e8) || h <= y || h > yRef + 1.2 || T.isHole(x, z)) { // terreno muito acima = morro sobre túnel; sem yRef a via ainda vence
         const gx = S.hgx, gz = S.hgz, l = 1 / Math.sqrt(gx * gx + 1 + gz * gz), e = this.network.edges[S.edge[t]], i = S.hint[t]; out.y = y; out.nx = -gx * l; out.ny = l; out.nz = -gz * l; out.surface = sf & 7; out.edge = sf < 8 || (sf & 7) === SURF.SIDEWALK ? e.idx : -1;
         out.lateral = Math.abs((z - e.z[i]) * e.tx[i] - (x - e.x[i]) * e.tz[i]); return out;
       }
     }
-    const g = T.slope(x, z, this._s), l = 1 / Math.sqrt(g[0] * g[0] + 1 + g[1] * g[1]); out.y = Math.max(h, WORLD.seaLevel - 1); out.nx = -g[0] * l; out.ny = l; out.nz = -g[1] * l;
-    out.surface = h < WORLD.seaLevel - .3 ? SURF.WATER : h < 2.9 ? SURF.SAND : T.ground(x, z) ? SURF.CONCRETE : SURF.GRASS; out.edge = -1; out.lateral = 0; return out;
+    const top = T.pave(x, z), g = T.slope(x, z, this._s), l = 1 / Math.sqrt(g[0] * g[0] + 1 + g[1] * g[1]); out.y = Math.max(h, WORLD.seaLevel - 1); out.nx = -g[0] * l; out.ny = l; out.nz = -g[1] * l;
+    out.surface = h < WORLD.seaLevel - .3 ? SURF.WATER : top === TEX.sidewalk_wave || top === TEX.concrete && !T.ground(x, z) ? SURF.SIDEWALK : top === TEX.sand || h < 2.9 ? SURF.SAND : T.ground(x, z) ? SURF.CONCRETE : SURF.GRASS; out.edge = -1; out.lateral = 0; return out;
   }
   /** Fecha os braços da rota (colisores já; painéis de setas e portais no próximo update). → handle para clearBarriers */
   setBarriers(route) { return this.barriers.set(route); }

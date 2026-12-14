@@ -1,7 +1,7 @@
 // Terreno: grade de 5 m recortada pelas vias, malha adaptativa (5 a 40 m), mar e horizonte.
 // A consulta de altura usa a MESMA grade e diagonal da malha, então física e imagem coincidem.
 import { clamp, lerp, smoothstep } from '../core/math.js';
-import { fbm2, noise2 } from '../core/rng.js';
+import { fbm2, noise2, hash2 } from '../core/rng.js';
 import { WORLD, baseHeight, coastZ, bayDepth, districtAt } from './mapdata.js';
 import { KIND } from '../core/meshbuilder.js';
 import { TEX, TEX_M } from './texnames.js';
@@ -46,6 +46,7 @@ export class Terrain {
       h[v] = d <= 0 ? Math.min(ny[v] - DEPTH, cap[v]) : Math.min(lerp(ys[v] / ws[v], base[v], smoothstep(0, rad[v], d)), cap[v]);
     }
     for (const T of roads.tunnels) this._tunnel(T);
+    this.top = new Uint8Array(N).fill(255); this.shore = new Float32Array(Math.ceil((WORLD.maxX - X0) / 20)); for (const e of roads.net.edges) if (e.way === 'beira-mar') for (let i = 0; i + 1 < e.n; i++) for (let k = 0; k <= 4; k++) this.shore[Math.floor((lerp(e.x[i], e.x[i + 1], k / 4) - X0) / 20)] = lerp(e.z[i], e.z[i + 1], k / 4);
     this._levels();
   }
   // Terreno sobre o tubo e bocas: atrás do emboque o morro fica acima do teto; as células que cruzam a boca viram furo
@@ -71,6 +72,7 @@ export class Terrain {
       const a = h[j * NX + i], b = h[j * NX + i + k], c = h[(j + k) * NX + i], d = h[(j + k) * NX + i + k]; let near = 1e9, err = 0;
       for (let q = 0; q <= k; q++) for (let p = 0; p <= k; p++) { const v = (j + q) * NX + i + p; if (dist[v] > -2.5 && Math.abs(dist[v]) < near) near = Math.abs(dist[v]); if (q < k && p < k && cell[v]) return true; const u = p / k, w = q / k, y = u + w <= 1 ? a + (b - a) * u + (c - a) * w : d + (c - d) * (1 - u) + (b - d) * (1 - w); err = Math.max(err, Math.abs(y - h[v])); }
       if (k < 8 || near < 60) { const g = this.ground(X0 + i * S, Z0 + j * S); for (const [p, q] of [[k, 0], [0, k], [k, k]]) if (this.ground(X0 + (i + p) * S, Z0 + (j + q) * S) !== g) return true; }
+      const praia = this.beach(X0 + (i + k / 2) * S, Z0 + (j + k / 2) * S); if (praia > -k * S && praia < 40 + k * S) { const g = this.pave(X0 + i * S, Z0 + j * S); for (const [p, q] of [[k - 1, 0], [0, k - 1], [k - 1, k - 1]]) if (this.pave(X0 + (i + p) * S, Z0 + (j + q) * S) !== g) return true; }
       return near < 7 || err > (near < 45 ? .12 + near * .01 : .8);
     };
     const set = (i, j, k, l) => { for (let q = 0; q < k; q++) lev.fill(l, (j + q) * CX + i, (j + q) * CX + i + k); };
@@ -125,10 +127,10 @@ export class Terrain {
   }
   /** Emite um bloco de CHUNK m em `mb` (canto em cx, cz). */
   mesh(mb, cx, cz) {
-    const { h, lev, cell } = this, CX = NX - 1, n = CHUNK / S, i0 = (cx - X0) / S, j0 = (cz - Z0) / S, ids = new Int32Array((n + 1) * (n + 1)).fill(-1), urb = new Int32Array((n + 1) * (n + 1)).fill(-1), g = [0, 0], w = [0, 0, 0];
-    const V = (i, j, u) => { const k = (j - j0) * (n + 1) + i - i0, T = u ? urb : ids; if (T[k] >= 0) return T[k]; const x = X0 + i * S, z = Z0 + j * S, y = h[j * NX + i]; this.slope(x, z, g); const l = 1 / Math.hypot(g[0], 1, g[1]), M = u ? u.m : TEX_M.grass; if (u) mb.mat(u.tex, KIND.ROAD, u.col); else mb.mat(TEX.grass, KIND.TERRAIN, this._weights(x, z, y, g[0], g[1], w)); return T[k] = mb.vert(x, y, z, -g[0] * l, l, -g[1] * l, x / M, z / M); };
+    const { h, lev, cell } = this, CX = NX - 1, n = CHUNK / S, i0 = (cx - X0) / S, j0 = (cz - Z0) / S, ids = new Map(), g = [0, 0], w = [0, 0, 0];
+    const V = (i, j, L) => { const k = (j * NX + i) * 128 + L; let q = ids.get(k); if (q !== undefined) return q; const x = X0 + i * S, z = Z0 + j * S, y = h[j * NX + i]; this.slope(x, z, g); const l = 1 / Math.hypot(g[0], 1, g[1]); mb.mat(L || TEX.grass, KIND.TERRAIN, L ? PAVED : this._weights(x, z, y, g[0], g[1], w)); ids.set(k, q = mb.vert(x, y, z, -g[0] * l, l, -g[1] * l, x / TEX_M.grass, z / TEX_M.grass)); return q; };
     for (let j = j0; j < Math.min(j0 + n, NZ - 1); j++) for (let i = i0; i < Math.min(i0 + n, NX - 1); i++) {
-      const k = lev[j * CX + i]; if (i % k || j % k || k === 1 && cell[j * NX + i] & HOLE) continue; const u = this.ground(X0 + (i + k / 2) * S, Z0 + (j + k / 2) * S), f = k > 1 ? this._fan(i, j, k) : 0, a = V(i, j, u), b = V(i + k, j, u), c = V(i, j + k, u), d = V(i + k, j + k, u);
+      const k = lev[j * CX + i]; if (i % k || j % k || k === 1 && cell[j * NX + i] & HOLE) continue; const u = this.pave(X0 + (i + k / 2) * S, Z0 + (j + k / 2) * S), f = k > 1 ? this._fan(i, j, k) : 0, a = V(i, j, u), b = V(i + k, j, u), c = V(i, j + k, u), d = V(i + k, j + k, u);
       if (!f) { mb.tri(a, c, b); mb.tri(b, c, d); continue; }
       const m = k / 2, o = V(i + m, j + m, u), R = [a, f & 8 ? V(i, j + m, u) : -1, c, f & 4 ? V(i + m, j + k, u) : -1, d, f & 2 ? V(i + k, j + m, u) : -1, b, f & 1 ? V(i + m, j, u) : -1].filter(q => q >= 0);
       for (let q = 0; q < R.length; q++) mb.tri(o, R[q], R[(q + 1) % R.length]);
@@ -154,12 +156,22 @@ export class Terrain {
     const wall = (a, b, c, d) => { const p = V(a, b, 0), q = V(c, d, 0), r = V(a, b, 0, -14), t = V(c, d, 0, -14); mb.tri(p, q, t); mb.tri(p, t, r); };
     for (let a = 0; a < n; a++) { wall(a + 1, 0, a, 0); wall(a, m, a + 1, m); } for (let b = 0; b < m; b++) { wall(0, b, 0, b + 1); wall(n, b + 1, n, b); }
   }
-  /** Piso urbano da célula (material sem mistura) ou null = terreno natural. */
+  /** Chão urbano (concreto para a física)? */
   ground(x, z) {
-    const d = districtAt(x, z).id; if (d === 'porto') return bayDepth(x, z) > -40 || z > coastZ(x) - 40 ? null : URBAN.porto; if (d === 'neon' || d === 'centro') return bayDepth(x, z) > -45 ? null : URBAN.centro; return null;
+    const d = districtAt(x, z).id; if (d === 'porto') return bayDepth(x, z) <= -40 && z <= coastZ(x) - 40; return (d === 'neon' || d === 'centro') && bayDepth(x, z) <= -45;
   }
-  /** Camada do piso fosco em (x,z), ou 0 onde vale o terreno natural. */
-  pave(x, z) { const u = this.ground(x, z); return u ? u.tex : 0; }
+  /** Metros ao sul do eixo da Beira-Mar (≤ 0 = não é praia). */
+  beach(x, z) { const s = this.shore[Math.floor((x - X0) / 20)]; return s && x < 700 ? z - s : 0; }
+  /** Camada do piso fosco (calçamento das quadras, calçadão, areia) na célula de 5 m de (x,z), ou 0 onde vale o terreno natural. */
+  pave(x, z) {
+    const i = Math.floor((x - X0) / S), j = Math.floor((z - Z0) / S); if (i < 0 || j < 0 || i >= NX - 1 || j >= NZ - 1) return 0; const k = j * NX + i, c = this.top[k]; if (c !== 255) return c; return this.top[k] = this._pave(X0 + (i + .5) * S, Z0 + (j + .5) * S, k);
+  }
+  _pave(x, z, k) {
+    const D = districtAt(x, z).id, road = Math.min(this.dist[k], this.dist[k + 1], this.dist[k + NX], this.dist[k + NX + 1]) + 2; // distância à beirada da calçada
+    if (D === 'orla') { const b = this.beach(x, z); if (b > 0) return Math.max(z - coastZ(x), bayDepth(x, z)) > 10 ? 0 : b < 27 ? TEX.sidewalk_wave : TEX.sand; return road < 5 ? TEX.concrete : 0; }
+    if (!this.ground(x, z)) return 0; const q = hash2(Math.floor(x / 60), Math.floor(z / 60), 3); if (D === 'porto') return q < .6 ? TEX.concrete_road : TEX.gravel; if (road < 7) return TEX.concrete; // sem desenho de placas: o material de terreno gira a textura
+    return D === 'neon' ? (q < .5 ? TEX.cobble : TEX.asphalt_old) : q < .4 ? TEX.asphalt_old : q < .75 ? TEX.cobble : TEX.grass;
+  }
   /** Relevo distante (anel fora do mapa) e plano do mar. Blocos grandes; push(fn) recebe cada malha. */
   meshFar(mb, emit) {
     const D = [-5, 0, 60, 160, 340, 640, 1100, 1700, 2500, 3600], X1 = WORLD.maxX, Z1 = WORLD.maxZ, g = [0, 0, 0], grid = (P, nu, nv) => { // nu × nv pontos; P(i,j) → [x,z,y]
@@ -178,5 +190,4 @@ export class Terrain {
     put(X0 - 4000, WORLD.maxZ, WORLD.maxX + 4000, WORLD.maxZ + 4800, 400); put(X0 - 4000, 800, X0, WORLD.maxZ, 400); put(WORLD.maxX, 800, WORLD.maxX + 4000, WORLD.maxZ, 400);
   }
 }
-const PAVED = [255, 0, 0];
-const URBAN = { centro: { tex: TEX.concrete_dark, m: TEX_M.concrete_dark, col: [214, 208, 198] }, porto: { tex: TEX.asphalt_old, m: TEX_M.asphalt_old, col: [206, 202, 194] } };
+export const PAVED = [255, 0, 0]; // pesos de KIND.TERRAIN: só a camada do piso

@@ -56,7 +56,7 @@ void main(){
   vec2 e=uLampR.zw*3.5, u=(p.xz-uLampR.xy)*uLampR.zw; vec2 g=vec2(luma(textureLod(uLamp,u+vec2(e.x,0.),0.).rgb)-luma(textureLod(uLamp,u-vec2(e.x,0.),0.).rgb),luma(textureLod(uLamp,u+vec2(0.,e.y),0.).rgb)-luma(textureLod(uLamp,u-vec2(0.,e.y),0.).rgb));
   Ll=normalize(vec3(g*2.4/(luma(l0)+.08),1.).xzy);
 #endif
-  vec3 amb=mix(uAmbG.rgb,uAmbS.rgb,N.y*.5+.5); float nl=sat(dot(N,uSun.xyz)), ll=sat(dot(N,Ll)*.8+.2);
+  vec3 amb=mix(uAmbG.rgb,uAmbS.rgb,N.y*.5+.5)+uAmbS.rgb*(.42*NIGHT*(.45+.55*(1.-nv))); float nl=sat(dot(N,uSun.xyz)), ll=sat(dot(N,Ll)*.8+.2);
   vec3 sun=uSunC.rgb*sh, c=dif*((amb+l0*ll)*ao+sun*nl);
   // camada de base metálica: reflexo largo tingido
   float fb=pow(1.-nv,5.), keep=mix(1.,ao,.8); vec3 Fb=F0+(max(vec3(1.-rough),F0)-F0)*fb;

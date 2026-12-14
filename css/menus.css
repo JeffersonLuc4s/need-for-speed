@@ -108,6 +108,11 @@
 .campo-g { min-height: calc(120 * var(--u)); resize: none; font-family: monospace; font-size: calc(13 * var(--u)); }
 
 /* ---------- peças comuns ---------- */
+.ic { display: inline-flex; width: 1.2em; height: 1.2em; flex-shrink: 0; vertical-align: -.22em; margin-right: .5em; }
+.ic svg { width: 100%; height: 100%; }
+.mn-i .ic { color: var(--ambar); }
+.mn-i.forte .ic { color: inherit; }
+.ev-meta .ic { width: 1.25em; height: 1.25em; color: var(--ambar); margin-right: .4em; }
 .pn {
   background: rgba(12,14,19,.88);
   border: 1px solid rgba(242,237,226,.13);
@@ -305,7 +310,10 @@
 /* ---------- central ---------- */
 .ce { flex-direction: row; justify-content: space-between; align-items: stretch; gap: calc(20 * var(--u)); }
 .ce-esq { width: min(calc(390 * var(--u)), 40%); display: flex; flex-direction: column; justify-content: space-between; gap: calc(14 * var(--u)); min-height: 0; }
-.ce-sub { font-size: var(--t-nota); color: var(--osso-2); }
+.ce-cap { display: flex; flex-direction: column; gap: calc(5 * var(--u)); margin: calc(-10 * var(--u)) 0 calc(-6 * var(--u)) calc(-16 * var(--u)); padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)); background: linear-gradient(90deg, rgba(7,8,11,.82) 55%, transparent); }
+.ce-cap .tt-l { font-size: calc(var(--t-titulo) * .74); white-space: nowrap; }
+.ce-sub { font-size: var(--t-nota); color: var(--osso-2); text-shadow: 0 1px 3px rgba(7,8,11,.9); }
+.ce-cap .tiques { margin-top: calc(6 * var(--u)); }
 .ce-dir { width: min(calc(370 * var(--u)), 38%); display: flex; flex-direction: column; gap: calc(12 * var(--u)); justify-content: flex-start; min-height: 0; }
 .ce-topo { display: flex; align-items: center; justify-content: flex-end; gap: calc(10 * var(--u)); }
 .ce-topo .tach { width: calc(78 * var(--u)); }
@@ -400,12 +408,16 @@
 .ev-i {
   display: grid; grid-template-columns: calc(68 * var(--u)) 1fr auto; gap: calc(10 * var(--u)); align-items: center;
   min-height: max(calc(54 * var(--u)), 46px); padding: calc(9 * var(--u)) calc(14 * var(--u));
-  background: rgba(12,14,19,.9); border: 1px solid rgba(242,237,226,.14); border-left: calc(4 * var(--u)) solid rgba(242,237,226,.22);
+  background: rgba(12,14,19,.94); border: 1px solid rgba(242,237,226,.14); border-left: calc(4 * var(--u)) solid rgba(242,237,226,.22);
 }
 .ev-i.ev-obrig { border-left-color: var(--ambar); }
 .ev-i.ev-chefe { border-left-color: var(--rubro); }
 .ev-i.ev-vencido { border-left-color: var(--verde); }
-.ev-i.ev-bloqueado { opacity: .52; }
+.ev-i.foco { background: linear-gradient(90deg, rgba(255,43,43,.46), rgba(255,43,43,.2)), #0c0e13; }
+.ev-i.foco .ic { color: var(--osso); }
+.ev-i.ev-bloqueado { background: rgba(9,11,15,.94); }
+.ev-bloqueado .ev-nom { color: var(--osso-2); }
+.ev-bloqueado .ev-flag, .ev-bloqueado .ic { opacity: .6; }
 .ev-flag { font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: calc(11 * var(--u)); letter-spacing: .1em; padding: calc(2 * var(--u)) calc(5 * var(--u)); background: rgba(242,237,226,.1); text-align: center; }
 .ev-obrig .ev-flag { background: rgba(255,176,32,.2); color: var(--ambar); }
 .ev-chefe .ev-flag { background: var(--rubro); color: var(--osso); }
@@ -429,7 +441,10 @@
 .ev-rp.alto { color: var(--rubro); }
 .ev-rp.baixo { color: var(--verde); }
 .ev-solo { font-size: var(--t-nota); color: var(--osso-2); }
-.ev-go { width: 100%; align-items: center; margin-top: auto; }
+.ev-go { width: 100%; align-items: center; }
+/* Ação principal sempre à vista, mesmo com o painel rolando */
+.ev-acao { position: sticky; bottom: calc(-10 * var(--u)); z-index: 1; margin: auto calc(-14 * var(--u)) calc(-10 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u)); background: #0d0f14; }
+.bt.forte.foco .bt-s { color: rgba(242,237,226,.9); }
 
 /* ---------- resultado ---------- */
 .rs-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(16 * var(--u)); }
@@ -438,7 +453,9 @@
 .rs-placar { display: flex; align-items: center; gap: calc(12 * var(--u)); }
 .rs-pos { font-family: var(--f-display); font-style: italic; font-weight: 900; font-size: calc(66 * var(--u)); line-height: .88; }
 .rs-tot { font-size: var(--t-nota); text-transform: uppercase; color: var(--osso-2); }
-.rs-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(18 * var(--u)); }
+.rs-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(18 * var(--u)); align-items: start; }
+.rs-corpo > .pn { max-height: 100%; overflow-y: auto; }
+.rs-kv { font-size: var(--t-corpo); gap: calc(7 * var(--u)) calc(14 * var(--u)); }
 .rs-ganhos { display: flex; gap: calc(18 * var(--u)); flex-wrap: wrap; border-bottom: 1px solid rgba(242,237,226,.14); padding-bottom: calc(10 * var(--u)); }
 .rs-g { display: flex; flex-direction: column; }
 .rs-g small { font-size: calc(11 * var(--u)); text-transform: uppercase; letter-spacing: .12em; color: var(--osso-3); }
@@ -447,6 +464,17 @@
 .rs-rec { color: var(--ambar); font-size: var(--t-nota); font-weight: 700; text-transform: uppercase; }
 .rs-desb ul { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); margin-top: calc(4 * var(--u)); }
 .rs-desb li { padding: calc(4 * var(--u)) calc(10 * var(--u)); background: rgba(255,176,32,.16); border-left: 2px solid var(--ambar); font-size: calc(13 * var(--u)); }
+.rs-solo .rs-pos { font-size: calc(44 * var(--u)); text-transform: uppercase; }
+.rs-meta { font-size: var(--t-corpo); }
+.rs-feito { display: flex; flex-direction: column; padding: calc(10 * var(--u)) calc(14 * var(--u)); background: rgba(255,43,43,.12); border-left: 3px solid var(--rubro); }
+.rs-feito.ok { background: rgba(88,224,122,.1); border-left-color: var(--verde); }
+.rs-feito small { font-size: calc(12 * var(--u)); text-transform: uppercase; letter-spacing: .1em; color: var(--osso-2); }
+.rs-feito b { font-family: var(--f-display); font-style: italic; font-size: calc(34 * var(--u)); line-height: 1.05; }
+.rs-degraus { display: flex; flex-direction: column; gap: calc(6 * var(--u)); list-style: none; }
+.rs-degraus li { display: grid; grid-template-columns: auto calc(70 * var(--u)) 1fr auto; gap: calc(12 * var(--u)); align-items: center; padding: calc(8 * var(--u)) calc(10 * var(--u)); background: rgba(242,237,226,.04); font-size: var(--t-nota); color: var(--osso-2); }
+.rs-degraus b { font-family: var(--f-display); font-style: italic; }
+.rs-degraus em { font-style: normal; font-weight: 700; color: var(--verde); }
+.rs-degraus li.ok { color: var(--osso); border-left: 3px solid var(--verde); }
 .rs-tab { display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
 .rs-tab li { display: grid; grid-template-columns: calc(36 * var(--u)) 1fr 1fr auto; gap: calc(10 * var(--u)); padding: calc(7 * var(--u)) calc(10 * var(--u)); background: rgba(242,237,226,.04); font-size: var(--t-nota); align-items: center; }
 .rs-tab li.eu { background: rgba(255,43,43,.2); border-left: 3px solid var(--rubro); font-weight: 700; }
@@ -484,6 +512,8 @@
 .of-comp { font-size: calc(12 * var(--u)); color: var(--osso-3); text-transform: uppercase; letter-spacing: .06em; }
 .of-aviso { font-size: var(--t-nota); color: var(--rubro); font-weight: 600; }
 .of-acoes { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); margin-top: auto; }
+/* idem na garagem e na loja */
+.of-info .of-acoes { position: sticky; bottom: calc(-16 * var(--u)); z-index: 1; margin: auto calc(-18 * var(--u)) calc(-16 * var(--u)); padding: calc(8 * var(--u)) calc(18 * var(--u)) calc(16 * var(--u)); background: #0d0f14; }
 .of-acoes .bt { flex: 1 1 auto; align-items: center; }
 .of-emuso { width: 100%; text-align: center; padding: calc(8 * var(--u)); background: rgba(88,224,122,.14); border: 1px solid rgba(88,224,122,.4); color: var(--verde); font-family: var(--f-display); font-style: italic; text-transform: uppercase; }
 
@@ -643,3 +673,6 @@
   .ab-tecla { animation: none; }
   .tela, .bt, .aviso, .hi-p { transition-duration: 1ms !important; }
 }
+
+/* Itálico com corte: folga para a última letra não perder a ponta */
+.ev-nom, .li-t b, .of-in b, .ce-rnome, .vg-nome { padding-right: .16em; }

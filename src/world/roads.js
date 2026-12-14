@@ -310,7 +310,7 @@ export const MARKS = {
 };
 const YELLOW = [236, 186, 62], WHITE = [226, 224, 214], OLD = new Set(['r-barao', 'r-mercado', 'r-correio', 'vila-5', 'vila-6', 'vila-7', 'vila-8', 'vila-4', 'r-karaoke', 'r-fiacao']), COBBLE = new Set(['r-ourives', 'orla-2', 'orla-5']);
 const roadTex = e => e.cls === 'dirt' ? TEX.dirt : e.cls === 'runway' ? TEX.runway : e.cls === 'port' ? TEX.concrete_road : COBBLE.has(e.way) ? TEX.cobble : OLD.has(e.way) ? TEX.asphalt_old : TEX.asphalt;
-const roadM = e => e.cls === 'dirt' ? TEX_M.dirt : e.cls === 'runway' ? TEX_M.runway : COBBLE.has(e.way) ? TEX_M.cobble : 8;
+const roadM = e => e.cls === 'dirt' ? TEX_M.dirt : e.cls === 'runway' ? TEX_M.runway : COBBLE.has(e.way) ? TEX_M.cobble : e.cls === 'port' ? 8 : 6.4; // m por repetição
 const tint = (e, k = 1) => { const h = .9 + .1 * hash2(e.idx, 7), w = hash2(e.idx, 9) * 6 - 3; return [clamp((250 + w) * h * k, 0, 255), 250 * h * k, clamp((250 - w) * h * k, 0, 255)]; };
 
 /** Pista, junções, calçadas e bordas. ground/… recebe tudo que é opaco. */
@@ -344,8 +344,8 @@ export function meshSurface(R, terrain, blocks) {
         const m = pair([a[4], c[4]], [a[5], c[5]], 0, 1, M); strip(pair([a3[0], c3[0]], [a3[1], c3[1]], 0, 1, M), m); strip(m, pair([a[6], c[6]], [a[7], c[7]], 0, 1, M));
       }
       if (p.tu || q.tu || (p.br && q.br)) continue; // talude de borda
-      const a = RoadSurface.skirtProfile(p, S).slice(), c = RoadSurface.skirtProfile(q, S), cls = p.e.cls, u = terrain.ground(p.x + p.nx * 4, p.z + p.nz * 4); let M = TEX_M.grass;
-      const soil = () => { if (u) { b.mat(u.tex, KIND.ROAD, u.col); M = u.m; } else { terrain.slope(p.x + p.nx * 5, p.z + p.nz * 5, g); b.mat(TEX.grass, KIND.TERRAIN, terrain._weights(p.x, p.z, p.y, g[0], g[1], w)); M = TEX_M.grass; } };
+      const a = RoadSurface.skirtProfile(p, S).slice(), c = RoadSurface.skirtProfile(q, S), cls = p.e.cls, u = terrain.pave(p.x + p.nx * (p.w + 4), p.z + p.nz * (p.w + 4)); let M = TEX_M.grass;
+      const soil = () => { if (u) b.mat(u, KIND.TERRAIN, [255, 0, 0]); else { terrain.slope(p.x + p.nx * 5, p.z + p.nz * 5, g); b.mat(TEX.grass, KIND.TERRAIN, terrain._weights(p.x, p.z, p.y, g[0], g[1], w)); M = TEX_M.grass; } };
       if (p.w > .05 || u) soil(); else if (cls === 'dirt') { b.mat(TEX.dirt, KIND.STD, [226, 220, 206]); M = TEX_M.dirt; } else { b.mat(TEX.gravel, KIND.STD, [186, 178, 166]); M = TEX_M.gravel; }
       strip(pair([a[0], c[0]], [a[1], c[1]], 0, 1, M), pair([a[2], c[2]], [a[3], c[3]], 0, 1, M)); soil(); strip(pair([a[2], c[2]], [a[3], c[3]], 0, 1, M), pair([a[4], c[4]], [a[5], c[5]], .45, .89, M));
     }
@@ -416,8 +416,8 @@ export function meshMarks(R, cut, flat) {
     if (e.walk && c !== 'dirt') for (let s = z0 + rng.range(6, 30); s < z1 - 5; s += rng.range(24, 70)) { // tampas, bocas de lobo e remendos
       const k = rng.next(), y = chord(e, s); col = [255, 255, 255]; if (k < .45) { edgePoint(e, s, rng.range(-.8, .8) * h * .7, P); decal(P.x, P.z, y, P.tx, P.tz, .95, .95, MARKS.manhole); } else if (k < .6) { edgePoint(e, s, (rng.chance(.5) ? 1 : -1) * (h - .35), P); decal(P.x, P.z, y, P.tx, P.tz, .6, 1.2, MARKS.drain); }
     }
-    if (c !== 'dirt' && c !== 'track' && c !== 'runway' && !COBBLE.has(e.way)) for (let s = z0 + rng.range(4, 50); s < z1 - 10; s += rng.range(26, 120)) {
-      const l = rng.range(1.5, 8), w = rng.range(.9, 3.2), o = rng.range(-1, 1) * (h - w / 2 - .5), k = rng.range(.62, .86); edgePoint(e, s, o, P); const y = chord(e, s), b = flat.at(P.x, P.z), v = rng.next(); col = [255 * k, 252 * k, 246 * k]; decal(P.x, P.z, y, P.tx, P.tz, w, l, [v, v, v + w / 8, v + l / 8], b, e.cls === 'port' || OLD.has(e.way) ? TEX.asphalt : TEX.asphalt_old, .009);
+    if (c !== 'dirt' && c !== 'track' && c !== 'runway' && !COBBLE.has(e.way)) for (let s = z0 + rng.range(4, 50); s < z1 - 10; s += rng.range(18, 80)) {
+      const l = rng.range(1.5, 8), w = rng.range(.9, 3.2), o0 = rng.range(-1, 1) * (h - w / 2 - .5), off = w / 2 + .35, o = Math.abs(o0) < off && off < h - w / 2 - .3 ? (o0 < 0 ? -off : off) : o0, k = rng.range(.62, .86); edgePoint(e, s, o, P); // nunca por cima da faixa central const y = chord(e, s), b = flat.at(P.x, P.z), v = rng.next(); col = [240 * k, 246 * k, 255 * k]; decal(P.x, P.z, y, P.tx, P.tz, w, l, [v, v, v + w / 6.4, v + l / 6.4], b, e.cls === 'port' ? TEX.concrete : OLD.has(e.way) ? TEX.asphalt : TEX.asphalt_old, .009);
     }
   }
 }

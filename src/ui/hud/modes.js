@@ -2,6 +2,7 @@
 // Zero alocação por quadro; só altera o DOM quando o valor formatado muda.
 import { clamp } from '../../core/math.js';
 import { districtAt } from '../../world/mapdata.js';
+import { goalProgress } from './fim.js';
 
 const el = (tag, cls, txt) => {
   const n = document.createElement(tag);
@@ -21,7 +22,7 @@ export function fmtTime(sec) {
   const r = s - m * 60;
   const whole = Math.floor(r);
   const cent = Math.floor((r - whole) * 100);
-  return `${m}:${whole < 10 ? '0' : ''}${whole}.${cent < 10 ? '0' : ''}${cent}`;
+  return `${m}:${whole < 10 ? '0' : ''}${whole},${cent < 10 ? '0' : ''}${cent}`;
 }
 
 export function fmtClock(sec) {
@@ -149,7 +150,7 @@ export class ModePanels {
     this.polGoal = el('span', 'h-pol-goal');
     this.polGoal.hidden = true;
     this.polTime = el('span', 'h-pol-tm', '0:00');
-    pMeta.append(this.polBounty, this.polGoal, this.polTime);
+    pMeta.append(this.polBounty, this.polTime);
 
     this.polRadio = el('div', 'h-radio');
     this.polRadioTag = el('span', 'h-radio-tag', 'RÁDIO');
@@ -158,7 +159,7 @@ export class ModePanels {
     this.polRadio.hidden = true;
     this._radioTimer = 0;
 
-    this.polBox.append(pTop, pBars, pMeta, this.polRadio);
+    this.polBox.append(pTop, pBars, this.polGoal, pMeta, this.polRadio);
     this.polBox.hidden = true;
 
     // 6. Modo livre: convite (prompt) + banner de bairro/rua
@@ -178,16 +179,10 @@ export class ModePanels {
     this._lastDistrict = '';
     this._lastStreet = '';
 
-    root.append(
-      this.goalBox,
-      this.driftBox,
-      this.dragBox,
-      this.radarBox,
-      this.radarFlash,
-      this.polBox,
-      this.promptBox,
-      this.locBox,
-    );
+    // Topo central: uma coluna só, para que dois painéis ligados ao mesmo tempo nunca ocupem o mesmo lugar
+    this.top = el('div', 'h-topc');
+    this.top.append(this.polBox, this.goalBox, this.dragBox, this.radarBox, this.locBox, this.driftBox);
+    root.append(this.top, this.radarFlash, this.promptBox);
   }
 
   _setText(key, node, val) {
@@ -288,12 +283,11 @@ export class ModePanels {
         const urg = tl < 5 ? 'h-goal-timer crit' : tl < 15 ? 'h-goal-timer warn' : 'h-goal-timer';
         this._setClass('goalTimerCls', this.goalTimer, urg);
       }
-      const hasVal = g.target != null || g.value != null;
-      this._setShow('goalValShow', this.goalVal, hasVal);
-      if (hasVal) {
-        const u = g.unit ? ` ${g.unit}` : '';
-        const str = g.target != null ? `${fmtInt(g.value)} / ${fmtInt(g.target)}${u}` : `${fmtInt(g.value)}${u}`;
+      const str = goalProgress(g);
+      this._setShow('goalValShow', this.goalVal, !!str);
+      if (str) {
         this._setText('goalVal', this.goalVal, str);
+        this._setClass('goalValCls', this.goalVal, this._driftBankTimer > 0 ? 'h-goal-val ok' : 'h-goal-val');
       }
       const hasMed = Array.isArray(g.medals) && g.medals.length === 3;
       this._setShow('goalMedShow', this.goalMedals, hasMed);
@@ -308,9 +302,13 @@ export class ModePanels {
 
     // 2. Drift
     const d = h.drift;
-    const showDrift = !!d;
+    const free = h.mode === 'livre';
+    const showDrift = !!d && (!free || d.active || (d.current || 0) >= 1 || this._driftBankTimer > 0);
     this._setShow('driftShow', this.driftBox, showDrift);
     if (showDrift) {
+      // Com a meta na tela o total já está nela; aqui fica só a sequência em andamento
+      this._setShow('driftTotShow', this.driftTotal, !showGoal);
+      this._setShow('driftLblShow', this.driftTotalLbl, !showGoal);
       const totStr = fmtInt(d.total);
       this._setText('driftTot', this.driftTotal, totStr);
       const cur = Math.round(d.current || 0);
@@ -410,12 +408,13 @@ export class ModePanels {
       if (this._cache.polE !== ePct) { this._cache.polE = ePct; this.polEvFill.style.width = ePct; }
       this._setText('polBty', this.polBounty, `R$ ${fmtInt(pol.bounty || 0)}`);
       this._setText('polTm', this.polTime, fmtClock(pol.time || 0));
-      const hasPolGoal = !!g && (g.target != null || g.label);
+      const hasPolGoal = !!g && !!g.label;
       this._setShow('polGoalShow', this.polGoal, hasPolGoal);
       if (hasPolGoal) {
-        const u = g.unit ? ` ${g.unit}` : '';
-        const str = g.target != null ? `${g.label || 'META'}: ${fmtInt(g.value)}/${fmtInt(g.target)}${u}` : (g.label || '');
-        this._setText('polGoalTxt', this.polGoal, str.toUpperCase());
+        const pr = goalProgress(g);
+        const left = g.timeLeft != null ? ` · RESTAM ${fmtClock(g.timeLeft)}` : '';
+        this._setText('polGoalTxt', this.polGoal, `${g.label.toUpperCase()}${pr ? ` · ${pr}` : ''}${left}`);
+        this._setClass('polGoalCls', this.polGoal, g.timeLeft != null && g.timeLeft < 30 ? 'h-pol-goal warn' : 'h-pol-goal');
       }
     }
 
@@ -460,13 +459,8 @@ export class ModePanels {
   }
 
   dispose() {
-    this.goalBox.remove();
-    this.driftBox.remove();
-    this.dragBox.remove();
-    this.radarBox.remove();
+    this.top.remove();
     this.radarFlash.remove();
-    this.polBox.remove();
     this.promptBox.remove();
-    this.locBox.remove();
   }
 }

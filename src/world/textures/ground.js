@@ -36,11 +36,12 @@ const pixels = (c, n) => c.getContext('2d').getImageData(0, 0, n, n).data;
 function asphalt(n, rng, base, o) {
   const A = noise(n, 4, 5, 1), B = noise(n, 8, 4, 2), G = noise(n, 128, 2, 3), W = white(n);
   const d = fill(n, (x, y, i, p) => {
-    const g = (W[i] - .5) * o.grain + (G[i] - .5) * o.agg, stone = W[(i * 7 + 331) % W.length] > .965 ? o.stone : W[(i * 5 + 77) % W.length] < .03 ? -16 : 0, m = (A[i] - .5) * o.mottle, v = g + stone + m, dirt = (B[i] - .5) * 10;
+    const g = (W[i] - .5) * o.grain + (G[i] - .5) * o.agg, q1 = W[(i * 7 + 331) % W.length], q2 = W[(i * 5 + 77) % W.length], stone = q1 > .93 ? o.stone * (.5 + (q1 - .93) * 14) : q2 < .085 ? -o.pit * (1.4 - q2 * 10) : 0, m = (A[i] - .5) * o.mottle, v = g + stone + m, dirt = (B[i] - .5) * 10;
     p[0] = base[0] + v + dirt * .7; p[1] = base[1] + v + dirt * .5; p[2] = base[2] + v; p[3] = 70 + 120 * step(.5, .72, A[i] + (G[i] - .5) * .25) + (W[i] - .5) * 40; // poças rasas nas baixadas
   });
   for (let k = 0; k < o.oil; k++) { const r = rng.range(8, 26); stain(d, n, rng, B, rng.next() * n, rng.next() * n, r | 0, r * rng.range(.8, 2.2) | 0, [base[0] * .52, base[1] * .52, base[2] * .55], .5, 190); }
   for (let k = 0; k < o.cracks; k++) crack(d, n, rng, rng.next() * n, rng.next() * n, rng.next() * 6.3, rng.range(60, o.len), o.cw, .5, 30);
+  for (let k = 0; k < o.tar; k++) crack(d, n, rng, rng.next() * n, rng.next() * n, rng.next() * 6.3, rng.range(90, 260), 1.7, .76, 150, .2, 0); // trincas seladas com piche
   return d;
 }
 function slabs(n, rng, base, sl, o) { // concreto em placas com junta
@@ -115,8 +116,8 @@ function roadSigns(n) {
 }
 
 export const GROUND_PAINTERS = {
-  asphalt: (n, rng) => asphalt(n, rng, [64, 65, 69], { grain: 22, agg: 26, stone: 26, mottle: 20, oil: 4, cracks: 2, len: 150, cw: 1 }),
-  asphalt_old: (n, rng) => asphalt(n, rng, [82, 79, 75], { grain: 28, agg: 34, stone: 30, mottle: 34, oil: 6, cracks: 11, len: 260, cw: 1.3 }),
+  asphalt: (n, rng) => asphalt(n, rng, [64, 65, 69], { grain: 28, agg: 34, stone: 28, pit: 24, mottle: 9, oil: 3, cracks: 5, len: 170, cw: .8, tar: 2 }),
+  asphalt_old: (n, rng) => asphalt(n, rng, [82, 79, 75], { grain: 32, agg: 40, stone: 32, pit: 28, mottle: 15, oil: 4, cracks: 14, len: 240, cw: 1.1, tar: 4 }),
   concrete_road: (n, rng) => slabs(n, rng, [128, 125, 117], 2, { broom: true, oil: 6, cracks: 5 }),
   runway: (n, rng) => { const d = slabs(n, rng, [92, 91, 90], 2, { broom: false, oil: 5, cracks: 8 }); for (let y = 0; y < n; y++) if (y % 5 === 0) for (let x = 0; x < n; x++) { const k = (y * n + x) * 4; d[k] *= .9; d[k + 1] *= .9; d[k + 2] *= .9; } return d; },
   sidewalk: (n, rng) => { const d = blocks(n, rng, 8, 8, { gap: .9, round: 2, bevel: 14, grain: 22, mottle: 44, grout: [78, 74, 68], gloss: 72, color: (a, b) => { const t = (a - .5) * 26, w = b > .95 ? -15 : 0; return [146 + t + w, 141 + t + w, 131 + t * .9 + w]; } }); for (let k = 0; k < 7; k++) crack(d, n, rng, rng.next() * n, rng.next() * n, rng.next() * 6.3, rng.range(20, 90), .9, .58, 20); return d; },

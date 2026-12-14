@@ -44,7 +44,9 @@ export class Mirror {
   render(camera, [a, b, c, d]) {
     const r = this.r, gl = r.gl, f = r.ubo.f, T = r.post.refl, e = camera.pos, h = 2 * (a * e[0] + b * e[1] + c * e[2] + d), E = this.eye; E[0] = e[0] - a * h; E[1] = e[1] - b * h; E[2] = e[2] - c * h;
     f.set(this.vp, O.vp); f.set(this.view, O.view); r.ubo.put3(O.cam, E, r.time); r.ubo.put4(O.scr, T.w, T.h, 1 / T.w, 1 / T.h); f[O.misc] = 0; r.ubo.send('refl'); r.frustum(this.planes, this.vp);
-    T.bind(); r.clear(); gl.frontFace(gl.CW); r.drawQueue('modelr', this.planes, 1, false); r.collect(this.planes, E, r.q.reflectDist, 1, .02); r.drawStatics('worldr', 'worldrcut'); r.drawSky('skyr', camera.invView, true); r.drawQueue('modelr', this.planes, 1, true); gl.frontFace(gl.CCW);
-    T.bind(true); r.bind2D(UNIT.uDepth, T.dtex); r.drawGlows('glow', true); r.drawParticles(); r.post.streaks();
+    T.bind(); r.clear(); gl.frontFace(gl.CW); r.drawQueue('modelr', this.planes, 1, false);
+    r.collect(this.planes, E, r.q.reflectDist, 1, r.q.reflectSmall ?? .035); if (r.q.planar < .45) r.nC = 0;
+    r.drawStatics('worldr', 'worldrcut'); r.drawSky('skyr', camera.invView, true); r.drawQueue('modelr', this.planes, 1, true); gl.frontFace(gl.CCW);
+    T.bind(true); r.bind2D(UNIT.uDepth, T.dtex); r.drawGlows('glow', true); if (r.q.planar >= .45) r.drawParticles(); r.post.streaks();
   }
 }

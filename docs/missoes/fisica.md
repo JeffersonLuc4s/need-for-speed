@@ -16,7 +16,7 @@ Já existem e passam nos ensaios: motor, câmbio, pneus, drift, colisões, contr
 
 ## Regras desta rodada
 - O jogo já roda inteiro: `node tools/serve.mjs 8090` e abra `http://127.0.0.1:8090/index.html?dev=1` (`window.app` no console; ex.: `app.newGame(0,'Teste')`, `app.startEvent('c00-e01')`, `app.freeroam()`). Não o quebre: grave em passos pequenos que funcionem.
-- Arquivos de outros donos: modos (`src/modes`), carreira (`src/career`), carros (`src/cars`), IA (`src/ai`, em edição agora), cidade (`src/world/{city,buildings,signs}.js` e `textures/{facades,signage,surfaces,paint,index}.js`) e base (`src/game/app.js`, `index.html`, `src/main.js`). **Não edite esses arquivos.** Defeito neles vai para o relatório.
+- Arquivos de outros donos: modos (`src/modes`), carreira (`src/career`), carros (`src/cars`), IA (`src/ai`), cidade (`src/world/{city,buildings,signs}.js` e `textures/{facades,signage,surfaces,paint,index}.js`) e base (`src/game/app.js`, `index.html`, `src/main.js`). **Não edite esses arquivos.** Defeito neles vai para o relatório.
 - Capturas: `node tools/shot.mjs` (opções no cabeçalho). No máximo um navegador de teste aberto por vez e poucos processos pesados: o computador já travou.
 - Não use git. No fim, `node tools/check.mjs` precisa dar 0 problemas.
 - Grave o relatório em `docs/notas/fisica-relatorio.md` (até 25 linhas): o que mudou, números antes e depois, o que ficou pendente e pedidos a outros donos.

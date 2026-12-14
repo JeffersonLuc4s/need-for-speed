@@ -12,19 +12,20 @@ Revise tudo no jogo real, não só nas bancadas.
 5. **HUD:** na cidade livre, o placar de drift (PONTOS) fica em cima do nome do bairro e aparece zerado. Mostre-o só com drift em andamento, em outro lugar. Durante a apresentação da prova, esconda cronômetro e medalhas. Com velocidade de 3 dígitos, DANO e MAN encostam no número. "R$" está pequeno na fuga.
 6. **Mapa:** nomes dos bairros cobertos por marcadores, e a tecla M abre o mapa na corrida mas não fecha.
 
-7. **Fuga:** o objetivo some do HUD durante a perseguição. Mostre `goal` também em `mode === 'fuga'`.
-8. **Nova Ronda:** com `career.canStartRonda`, a central precisa de um botão que confirma e chama `career.startRonda()` (veja `docs/notas/carreira.md`).
+7. **Drift:** na prova de drift (`c00-e03`), o cronômetro com a meta e o placar de pontos são desenhados no mesmo lugar, um em cima do outro. Confira cada modo no jogo real, com a prova em andamento.
+8. **Fuga:** o objetivo some do HUD durante a perseguição. Mostre `goal` também em `mode === 'fuga'`.
+9. **Nova Ronda:** com `career.canStartRonda`, a central precisa de um botão que confirma e chama `career.startRonda()` (veja `docs/notas/carreira.md`).
 
 ## Depois
-9. Use os ícones de `assets/icons.js` nos modos, climas e peças, onde ajudarem a ler mais rápido.
-10. Jogue o prólogo inteiro (`c00-e01` a `c00-e06`) e veja todas as telas com nome de 14 letras, dinheiro de 7 dígitos e carreira avançada. Nada pode estourar, cortar ou sobrepor.
-11. Percorra tudo só com teclado e só com controle, conferindo foco visível e a volta de cada tela, e em celular deitado (`--mobile`, 844×390).
+10. Use os ícones de `assets/icons.js` nos modos, climas e peças, onde ajudarem a ler mais rápido.
+11. Jogue o prólogo inteiro (`c00-e01` a `c00-e06`) e veja todas as telas com nome de 14 letras, dinheiro de 7 dígitos e carreira avançada. Nada pode estourar, cortar ou sobrepor.
+12. Percorra tudo só com teclado e só com controle, conferindo foco visível e a volta de cada tela, e em celular deitado (`--mobile`, 844×390).
 
 Se faltar um dado em `session.result` ou `session.hud()`, trate a ausência sem quebrar e peça no relatório.
 
 ## Regras desta rodada
 - O jogo já roda inteiro: `node tools/serve.mjs 8090` e abra `http://127.0.0.1:8090/index.html?dev=1` (`window.app` no console; ex.: `app.newGame(0,'Teste')`, `app.startEvent('c00-e01')`, `app.freeroam()`). Não o quebre: grave em passos pequenos que funcionem.
-- Arquivos de outros donos: modos (`src/modes`), carreira (`src/career`), carros (`src/cars`), IA (`src/ai`, em edição agora), cidade (`src/world/{city,buildings,signs}.js` e `textures/{facades,signage,surfaces,paint,index}.js`) e base (`src/game/app.js`, `index.html`, `src/main.js`). **Não edite esses arquivos.** Defeito neles vai para o relatório.
+- Arquivos de outros donos: modos (`src/modes`), carreira (`src/career`), carros (`src/cars`), IA (`src/ai`), cidade (`src/world/{city,buildings,signs}.js` e `textures/{facades,signage,surfaces,paint,index}.js`) e base (`src/game/app.js`, `index.html`, `src/main.js`). **Não edite esses arquivos.** Defeito neles vai para o relatório.
 - Capturas: `node tools/shot.mjs` (opções no cabeçalho). No máximo um navegador de teste aberto por vez e poucos processos pesados: o computador já travou.
 - Não use git. No fim, `node tools/check.mjs` precisa dar 0 problemas.
 - Grave o relatório em `docs/notas/telas-relatorio.md` (até 25 linhas): o que mudou, números antes e depois, o que ficou pendente e pedidos a outros donos.

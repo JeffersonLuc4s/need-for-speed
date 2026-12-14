@@ -1,6 +1,7 @@
 // Sobreposições do HUD: contagem 3-2-1-VAI, alertas críticos (contramão, fora da rota, último colocado),
 // fila de mensagens curtas, tarja de apresentação do evento/chefe na intro, vinheta de alerta e telas finais.
 import { fmtTime, fmtInt } from './modes.js';
+import { ending } from './fim.js';
 
 const el = (tag, cls, txt) => {
   const n = document.createElement(tag);
@@ -105,6 +106,7 @@ export class HudOverlays {
   reset() {
     this._cdLast = null;
     this._cdTimer = 0;
+    this._state = '';
     this._endLocked = false;
     this._endTimer = 0;
     this._queue.length = 0;
@@ -159,6 +161,13 @@ export class HudOverlays {
     this._setShow('cdShow', this.cdEl, true);
   }
 
+  /** Faixa final a partir do resultado da sessão; sem ele (perna de duelo), usa o evento. */
+  _finish(app, pos, time) {
+    const s = app?.session, res = s?.result;
+    if (res && res.mode !== 'livre') { const e = ending(res, app.event); this.showEnd(e.kind, e.title, e.sub); this._setText('endTag', this.endTag, e.tag); return; }
+    this.showEnd(pos > 1 ? 'derrota' : 'chegada', `${pos || 1}º LUGAR`, time ? `TEMPO ${fmtTime(time)}` : '');
+  }
+
   showEnd(kind, title, sub = '', temporarySec = 0) {
     this._endLocked = temporarySec <= 0;
     this._endTimer = temporarySec;
@@ -167,6 +176,7 @@ export class HudOverlays {
       escapou: 'PERSEGUIÇÃO ENCERRADA',
       eliminado: 'FORA DA PROVA',
       chegada: 'LINHA DE CHEGADA',
+      derrota: 'LINHA DE CHEGADA',
     };
     this._setText('endTag', this.endTag, tagMap[kind] || 'FIM DA PROVA');
     this._setText('endTitle', this.endTitle, title);
@@ -176,7 +186,7 @@ export class HudOverlays {
   }
 
   /** Processa evento de session.drain() enviado via hud.notify(ev). */
-  handleEvent(ev) {
+  handleEvent(ev, app = null) {
     if (!ev || !ev.type) return;
     switch (ev.type) {
       case 'countdown':
@@ -211,12 +221,9 @@ export class HudOverlays {
       case 'evaded':
         this.showEnd('escapou', 'ESCAPOU', 'Polícia perdeu seu rastro', 3.4);
         break;
-      case 'finish': {
-        const p = ev.pos || 1;
-        const sub = ev.time ? `TEMPO ${fmtTime(ev.time)}` : '';
-        this.showEnd('chegada', `${p}º LUGAR`, sub);
+      case 'finish':
+        this._finish(app, ev.pos, ev.time);
         break;
-      }
       case 'milestone':
         this.pushMessage(ev.text || ev.label || 'MARCO ALCANÇADO', 'warn', 3.0);
         break;
@@ -283,6 +290,15 @@ export class HudOverlays {
       this._setText('introHint', this.introHint, `[${skipKey}] PULAR APRESENTAÇÃO`);
     }
 
+    // Nova perna do duelo, ou volta à rua depois de pego no modo livre: a faixa final sai de cena
+    if (h.state !== this._state) {
+      this._state = h.state;
+      if (this._endLocked && (h.state === 'intro' || h.state === 'contagem' || h.state === 'correndo')) {
+        this._endLocked = false;
+        this._setShow('endShow', this.endEl, false);
+      }
+    }
+
     // 4. Encerramento temporário (ex: ESCAPOU no modo livre) ou derivado de estado
     if (this._endTimer > 0) {
       this._endTimer -= dt;
@@ -293,8 +309,7 @@ export class HudOverlays {
     if (!this._endLocked && h.state === 'pego') {
       this.showEnd('pego', 'PEGO', 'Viatura imobilizou seu veículo');
     } else if (!this._endLocked && h.state === 'terminado' && h.mode !== 'livre' && this.endEl.hidden) {
-      const p = h.pos || 1;
-      this.showEnd('chegada', `${p}º LUGAR`, h.time ? `TEMPO ${fmtTime(h.time)}` : '');
+      this._finish(ctx.app, h.pos, h.time);
     }
 
     // 5. Alertas críticos (contramão > fora da rota > último colocado em eliminação)
