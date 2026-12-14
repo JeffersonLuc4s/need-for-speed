@@ -12,6 +12,7 @@
   --safe-b: max(calc(18 * var(--hs)), env(safe-area-inset-bottom, 0px));
   --shadow-hard: 0 2px 0 rgba(7, 8, 11, 0.96), 0 0 10px rgba(7, 8, 11, 0.72);
   --skew: -12deg;
+  --menu-h: calc(max(26px, 28 * var(--hs)) + 8 * var(--hs)); /* faixa do botão MENU no canto de cima, à direita */
 
   position: absolute;
   inset: 0;
@@ -34,9 +35,44 @@
   z-index: 4;
 }
 .h-tl { top: var(--safe-t); left: var(--safe-l); max-width: min(32vw, calc(310 * var(--hs))); }
-.h-tr { top: var(--safe-t); right: var(--safe-r); text-align: right; }
+.h-tr { top: calc(var(--safe-t) + var(--menu-h)); right: var(--safe-r); text-align: right; }
 .h-bl { bottom: var(--safe-b); left: var(--safe-l); }
 .h-br { bottom: var(--safe-b); right: var(--safe-r); }
+
+.hud-layer.is-touch { --menu-h: 0px; }
+
+/* ---------- Botão MENU (mouse e teclado) ---------- */
+.h-menu {
+  position: absolute;
+  top: var(--safe-t);
+  right: var(--safe-r);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8 * var(--hs));
+  height: max(26px, calc(28 * var(--hs)));
+  padding: 0 calc(10 * var(--hs));
+  pointer-events: auto;
+  background: rgba(7, 8, 11, 0.72);
+  border: 1px solid rgba(242, 237, 226, 0.34);
+  color: var(--osso, #f2ede2);
+  font: italic 800 max(12px, calc(14 * var(--hs))) / 1 var(--f-display, 'Giro Display', Bahnschrift, sans-serif);
+  letter-spacing: 0.1em;
+  transform: skewX(var(--skew));
+}
+.h-menu[hidden] { display: none; }
+.h-menu:hover { background: var(--rubro, #ff2b2b); border-color: var(--rubro, #ff2b2b); color: #07080b; }
+.h-menu-k {
+  padding: 2px 5px;
+  background: var(--osso, #f2ede2);
+  color: #07080b;
+  font: inherit;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.h-menu-k[hidden] { display: none; }
+.hud-layer.paused .h-menu { visibility: hidden; }
 
 /* Em arrancada, o conta-giros ganha destaque no canto inferior direito */
 .hud-layer[data-mode="arrancada"] .h-br {
@@ -540,7 +576,7 @@
 /* Fila de mensagens curtas (canto superior direito, abaixo dos tempos) */
 .h-feed {
   position: absolute;
-  top: calc(var(--safe-t) + 96 * var(--hs));
+  top: calc(var(--safe-t) + var(--menu-h) + 96 * var(--hs));
   right: var(--safe-r);
   z-index: 8;
   display: flex;
@@ -799,7 +835,7 @@
   .h-stand { width: 178px; }
   /* Em telas baixas, mostra no máximo 4 linhas da classificação (mantendo sempre o jogador visível) */
   .h-st-row:nth-child(n+5):not(.me) { display: none; }
-  .h-feed { top: calc(var(--safe-t) + 64px); }
+  .h-feed { top: calc(var(--safe-t) + var(--menu-h) + 64px); }
   .h-pol { width: min(46vw, 310px); }
   .hud-layer.is-touch .h-bl { bottom: calc(var(--safe-b) + 74px); }
   .hud-layer.is-touch .h-br { bottom: var(--safe-b); right: calc(var(--safe-r) + 156px); }

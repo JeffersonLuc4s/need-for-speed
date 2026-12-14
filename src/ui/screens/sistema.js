@@ -6,16 +6,18 @@ import { MODE_NAMES, ENV_NAMES, statsOf, cashOf, repOf, progressOf, levelOf, rou
 // ---------- pausa ----------
 export function pausa(ctx, params) {
   const { app, ui } = ctx, ev = params.event || app.event || {}, livre = ev.mode === 'livre';
+  const leave = (label, to, ico) => btn(label, async () => {
+    if (livre || await ui.confirm({ title: 'Abandonar a prova?', text: 'A prova atual é perdida, sem prêmio. O resto está salvo.', ok: 'Abandonar', danger: true })) app.quitEvent(to);
+  }, { cls: 'mn-i', ico });
   const items = [
     btn('Continuar', () => app.resume(), { cls: 'mn-i' }),
     !livre ? btn('Recomeçar a prova', async () => { if (await ui.confirm({ title: 'Recomeçar do zero?', text: 'A tentativa atual não conta.', ok: 'Recomeçar' })) { app.resume(); app.restart(); } }, { cls: 'mn-i' }) : null,
     livre ? btn('Mapa da cidade', () => ui.show('mapa', { session: app.session, live: true }), { cls: 'mn-i' }) : null,
-    btn('Opções', () => ui.show('opcoes'), { cls: 'mn-i' }),
-    btn('Controles', () => ui.show('controles'), { cls: 'mn-i' }),
-    btn(livre ? 'Voltar para a garagem' : 'Abandonar a prova', async () => {
-      if (livre || await ui.confirm({ title: 'Abandonar a prova?', text: 'Você volta para a lista de eventos sem prêmio.', ok: 'Abandonar', danger: true })) app.quitEvent();
-    }, { cls: 'mn-i' }),
+    leave('Voltar para a garagem', 'central', 'garagem'),
+    !livre ? leave('Rodar pela cidade', 'livre', 'livre') : null,
+    !livre ? leave('Lista de corridas', 'eventos', 'trofeu') : null,
     btn('Menu principal', async () => { if (await ui.confirm({ title: 'Sair para o menu principal?', text: livre ? 'O jogo está salvo.' : 'A prova atual é perdida. O resto está salvo.', ok: 'Sair', danger: !livre })) app.goTitle(); }, { cls: 'mn-i' }),
+    h('div.mn-linha', { data: { grupo: '' } }, btn('Opções', () => ui.show('opcoes'), { cls: 'pq' }), btn('Controles', () => ui.show('controles'), { cls: 'pq' })),
   ];
   const info = h('aside.pn.pa-info',
     h('span.tt-k', livre ? 'Passeio' : MODE_NAMES[ev.mode] || 'Prova'), h('h2.pa-ev', livre ? 'Porto Rubro' : ev.name || ''),
@@ -23,7 +25,7 @@ export function pausa(ctx, params) {
     h('dl.kv', ev.laps > 1 ? [h('dt', 'Voltas'), h('dd', String(ev.laps))] : null, ev.env ? [h('dt', 'Clima'), h('dd', ENV_NAMES[app.session?.env || ev.env] || '')] : null,
       ev.rewards?.cash ? [h('dt', 'Prêmio'), h('dd', money(ev.rewards.cash))] : null),
     ev.brief ? h('p.pa-brief', ev.brief) : null);
-  const el = h('div.tl.pa', h('div.pa-col', heading('Pausa', 'Parado'), h('nav.menu', items)), info);
+  const el = h('div.tl.pa', h('div.pa-col', heading('Pausa', 'Parado'), h('nav.menu.rolo', items)), info);
   return { el, title: 'Pausa', backdrop: 'sessao', hints: [{ a: 'accept', t: 'Escolher' }, { a: 'back', t: 'Continuar' }], back: () => { app.resume(); return true; } };
 }
 

@@ -64,9 +64,10 @@ export class UI {
     else if (this.cur && !params.replace && this.cur.name !== name && !TRANSIENT.has(this.cur.name)) this.stack.push({ name: this.cur.name, params: this.cur.params, at: this._focusIndex() });
     this._render(name, params, -1);
   }
-  /** Volta à tela anterior. → false se não havia. */
+  /** Volta à tela anterior; sem histórico (lista aberta depois da prova, loja aberta pela cidade), volta à tela-mãe. → false se não havia. */
   back() {
-    const prev = this.stack.pop(); if (!prev) return false;
+    const home = { garagem: 'central', demo: 'titulo' }[this.app.state];
+    const prev = this.stack.pop() || (home && this.cur && !ROOTS.has(this.cur.name) ? { name: home, params: {}, at: -1 } : null); if (!prev) return false;
     this.play('ui_back'); this._render(prev.name, prev.params, prev.at); return true;
   }
   clearHistory() { this.stack.length = 0; }

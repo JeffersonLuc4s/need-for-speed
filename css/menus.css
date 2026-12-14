@@ -601,6 +601,10 @@
 /* ---------- pausa, opções, controles e estatísticas ---------- */
 .pa { flex-direction: row; justify-content: space-between; align-items: center; gap: calc(24 * var(--u)); }
 .pa-col { display: flex; flex-direction: column; gap: calc(18 * var(--u)); width: min(calc(400 * var(--u)), 48%); }
+.pa-col { max-height: 100%; }
+.pa-col .menu { min-height: 0; padding: calc(3 * var(--u)) calc(4 * var(--u)); }
+.pa-col .menu > * { flex: none; }
+.pa-col .mn-linha { grid-template-columns: 1fr 1fr; }
 .pa-info { width: min(calc(380 * var(--u)), 42%); }
 .pa-ev { font-family: var(--f-display); font-style: italic; font-size: var(--t-sub); text-transform: uppercase; }
 .pa-rota, .pa-brief { font-size: var(--t-nota); color: var(--osso-2); }
@@ -651,6 +655,7 @@
   .tiques { display: none; }
   .bt { min-height: 44px; padding: calc(6 * var(--u)) calc(14 * var(--u)); }
   .menu { gap: calc(5 * var(--u)); }
+  .pa-col > :first-child { display: none; }
   .ce-esq { width: 44%; }
   .ce-dir { width: 42%; gap: calc(7 * var(--u)); }
   .ce-topo .tc { display: none; }

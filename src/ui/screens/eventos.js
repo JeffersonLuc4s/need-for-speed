@@ -205,10 +205,11 @@ export function resultado(ctx, params) {
     } else prizeChosen = true;
   }
 
-  const contBtn = btn('Continuar', () => {
+  const leave = (label, to, cls = '', ico) => btn(label, () => {
     if (!prizeChosen) { ui.play('ui_error'); ui.toast('Escolha o espólio do chefe primeiro.', 'erro'); return; }
-    app.finishResults();
-  }, { cls: 'forte rs-bt' });
+    app.finishResults(to);
+  }, { cls: 'rs-bt' + cls, ico });
+  const contBtn = leave('Continuar', undefined, ' forte');
   const repBtn = params.canRestart !== false ? btn('Correr de novo', () => app.restart(), { cls: 'rs-bt' }) : null;
 
   const stats = h('dl.kv.rs-kv',
@@ -241,7 +242,7 @@ export function resultado(ctx, params) {
         unlocks,
         prizeBox.childNodes.length ? prizeBox : null),
       goals || (standings ? h('section.pn.rs-dir', h('span.tt-k', 'Classificação'), standings) : null)),
-    h('div.rs-acoes', { data: { grupo: '' } }, repBtn, contBtn));
+    h('div.rs-acoes', { data: { grupo: '' } }, leave('Garagem', 'central', '', 'garagem'), leave('Cidade', 'livre', '', 'livre'), repBtn, contBtn));
 
   return {
     el, title: 'Resultado', backdrop: 'sessao',

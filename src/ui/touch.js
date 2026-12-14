@@ -46,7 +46,7 @@ export class TouchControls {
 
     // Barra superior de utilidades (pausa, câmera, modo volante, auto-acelerador)
     const topBar = el('div', 'ht-top');
-    this.btnPause = el('button', 'ht-util', 'PAUSA');
+    this.btnPause = el('button', 'ht-util', 'MENU');
     this.btnCam = el('button', 'ht-util', 'CÂM');
     this.btnSteerMode = el('button', 'ht-util', 'VOLANTE');
     this.btnAuto = el('button', 'ht-util', 'AUTO');
@@ -102,6 +102,8 @@ export class TouchControls {
   _bind() {
     // Utilidades (clique simples)
     this._on(this.btnPause, 'pointerdown', e => { e.preventDefault(); this.app?.pause?.(); });
+    // sem isto o clique que o navegador gera depois do toque cairia no item da pausa que acabou de abrir sob o dedo
+    this._on(this.btnPause, 'touchstart', e => { if (e.cancelable) e.preventDefault(); });
     this._on(this.btnCam, 'pointerdown', e => {
       e.preventDefault();
       if (this.app?.rig?.cycle) {

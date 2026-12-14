@@ -119,7 +119,17 @@ export class Hud {
     this.tachoCanvas = el('canvas', 'h-tacho-cv');
     this.br.append(this.tachoCanvas);
 
-    this.layer.append(this.tl, this.tr, this.bl, this.br);
+    // --- Botão MENU: sempre à vista para quem joga com mouse e teclado (no toque, a barra de cima tem o seu) ---
+    this.menuBtn = el('button', 'h-menu');
+    this.menuBtn.type = 'button';
+    this.menuBtn.tabIndex = -1;
+    this.menuKey = el('kbd', 'h-menu-k', 'ESC');
+    this.menuBtn.append(el('span', null, 'MENU'), this.menuKey);
+    // pointerdown sem foco: se o botão ficasse focado, o freio de mão (espaço) o apertaria de novo
+    this.menuBtn.addEventListener('pointerdown', e => { e.preventDefault(); this.app?.audio?.play?.('ui_ok'); this.app?.pause?.(); });
+    this.menuBtn.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // ver touch.js: evita o clique fantasma na pausa
+
+    this.layer.append(this.tl, this.tr, this.bl, this.br, this.menuBtn);
 
     // Submódulos
     this.minimap = new Minimap(this.mapCanvas, app?.world?.network || null);
@@ -240,6 +250,11 @@ export class Hud {
     const prevTouch = this.touch._visible;
     this.touch.update(h, this.paused);
     if (this.touch._visible !== prevTouch) this._resizeCanvases();
+
+    const input = this.app?.input;
+    this._setShow('menuBtn', this.menuBtn, !this.touch._visible && h.state !== 'terminado' && h.state !== 'pego');
+    this._setShow('menuKey', this.menuKey, input?.device !== 'toque');
+    this._setText('menuKeyT', this.menuKey, input?.glyph?.('pause') || 'Esc');
 
     const hideDriveUi = h.state === 'intro';
     this.layer.classList.toggle('is-intro', hideDriveUi);

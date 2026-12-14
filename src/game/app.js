@@ -99,7 +99,9 @@ export class App {
   /** Garagem: pano de fundo de toda a carreira fora da pista. */
   goGarage(screen = 'central', params = {}) {
     this.input.releaseAll(); this._endSession(); this.state = 'garagem'; this.paused = false; this.hud.hide(); this._cut(); const c = this.career.car; this.showroom.setStage('garagem'); this.showroom.setCar(c.carId, c.custom); this.showroom.focus('geral');
-    this.audio.music.play('garagem'); this.ui.clearHistory?.(); if (!this._story(() => this.ui.show(screen, params))) this.ui.show(screen, params);
+    this.audio.music.play('garagem'); this.ui.clearHistory?.();
+    // replace: a pausa ou o resultado da prova que acabou não podem ficar no histórico, senão "Voltar" reabre uma corrida que não existe mais
+    const open = () => this.ui.show(screen, { ...params, replace: true }); if (!this._story(open)) open();
   }
   /** Mostra as cenas pendentes em sequência e então chama `then`. → true se havia alguma. */
   _story(then) {
@@ -110,7 +112,9 @@ export class App {
   _freeEnv() { const l = ['noite', 'entardecer', 'noite_chuva', 'noite', 'amanhecer', 'nublado']; return l[(this.profile.stats.freeRides = (this.profile.stats.freeRides || 0) + 1) % l.length]; }
   async startEvent(id) { const ev = EVENTS.find(e => e.id === id); if (!ev) throw new Error('evento inexistente: ' + id); this.attempt = 0; await this._begin(ev); }
   async restart() { this.attempt++; await this._begin(this.event); }
-  quitEvent() { this.save(); const ev = this.event; this.goGarage(ev && ev.mode !== 'livre' ? 'eventos' : 'central'); }
+  /** Sai da pista. to: 'eventos' (lista de provas) | 'central' (garagem) | 'livre' (cidade). */
+  quitEvent(to = this.event && this.event.mode !== 'livre' ? 'eventos' : 'central') { this.save(); this._leave(to); }
+  _leave(to) { if (to !== 'livre') { this.goGarage(to); return; } const go = () => this.freeroam(); if (!this._story(go)) go(); }
   pause() { if (!this._driving()) return; this.paused = true; this.hud.setPaused(true); this.audio.music.setIntensity(0); this._open('pausa', { event: this.event }); }
   resume() { this.paused = false; this.ui.hide(); this.hud.setPaused(false); this.last = performance.now(); }
   setGps(x, z, label) { this.session?.setGps?.(x, z, label); }
@@ -148,8 +152,8 @@ export class App {
     const s = this.session, res = s.result; this.hud.hide(); const gain = this.career.complete(res); this.save();
     this.state = 'corrida'; this.paused = true; this.audio.music.play(res.win ? 'vitoria' : 'derrota'); this._open('resultado', { result: res, gain, event: this.event, canRestart: true });
   }
-  /** Botão Continuar da tela de resultado. */
-  finishResults() { this.goGarage(this.event?.boss ? 'central' : 'eventos'); }
+  /** Botões de saída da tela de resultado; sem destino, segue a carreira. */
+  finishResults(to = this.event?.boss ? 'central' : 'eventos') { this._leave(to); }
 
   /** Avisos vindos da sessão: HUD, sons e carreira. */
   _sessionEvents() {
